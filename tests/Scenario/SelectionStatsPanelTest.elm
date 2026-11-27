@@ -5,7 +5,7 @@ import Expect
 import Html.Attributes
 import Init.Pathfinder.Address as Address
 import Init.Pathfinder.Id as Id
-import Model.Pathfinder.Selection exposing (MultiSelectOptions(..), Selection(..))
+import Model.Pathfinder.Selection exposing (MultiSelectOptions(..), Selection(..), SelectionList(..))
 import Msg.Pathfinder exposing (Msg(..))
 import RecordSetter exposing (s_selection)
 import Support.App as App exposing (App)
@@ -78,6 +78,38 @@ suite =
                     |> Query.find [ byTestId "gs-selection-toolbar-clear" ]
                     |> Event.simulate Event.click
                     |> Event.expect UserClosedDetailsView
+        , test "the list of selected addresses is closed at first" <|
+            \_ ->
+                twoSelected
+                    |> App.html
+                    |> Query.findAll [ byTestId "gs-selection-list-item" ]
+                    |> Query.count (Expect.equal 0)
+        , test "its toggle opens the list, one row per address" <|
+            \_ ->
+                twoSelected
+                    |> Expect.all
+                        [ App.html
+                            >> Query.find [ byTestId "gs-selection-list-addresses" ]
+                            >> Event.simulate Event.click
+                            >> Event.expect (UserToggledSelectionList SelectedAddressesList)
+                        , App.step (UserToggledSelectionList SelectedAddressesList)
+                            >> App.html
+                            >> Query.findAll [ byTestId "gs-selection-list-item" ]
+                            >> Query.count (Expect.equal 2)
+                        ]
+        , test "a row's remove takes that address out of the selection" <|
+            \_ ->
+                twoSelected
+                    |> App.step (UserClickedRemoveFromSelection (MSelectedAddress (Id.init "eth" "0xa")))
+                    |> App.model
+                    |> .selection
+                    |> Expect.equal (SelectedAddress (Id.init "eth" "0xb"))
+        , test "without selected transactions there is no transactions block" <|
+            \_ ->
+                twoSelected
+                    |> App.html
+                    |> Query.findAll [ byTestId "gs-selection-list-txs" ]
+                    |> Query.count (Expect.equal 0)
         , test "a floating toolbar shows the actions for the selection" <|
             \_ ->
                 twoSelectedOnGraph

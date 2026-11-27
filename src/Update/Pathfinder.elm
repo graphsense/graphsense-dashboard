@@ -1697,6 +1697,21 @@ updateByMsg uc msg model =
                         |> Tuple.mapFirst (\s -> s_search s model)
                         |> Tuple.mapSecond (List.map Pathfinder.SearchEffect)
 
+        UserToggledSelectionList list ->
+            n
+                { model
+                    | openSelectionLists =
+                        if List.member list model.openSelectionLists then
+                            List.filter ((/=) list) model.openSelectionLists
+
+                        else
+                            list :: model.openSelectionLists
+                }
+
+        UserClickedRemoveFromSelection item ->
+            -- as a Ctrl+click on the node
+            toggleMultiSelect model item |> n
+
         UserClosedDetailsView ->
             -- unmark the selected nodes too: resetting only `selection` left
             -- them drawn as selected, stuck (multi-selection toolbar's clear)

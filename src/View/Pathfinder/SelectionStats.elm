@@ -1,25 +1,38 @@
 module View.Pathfinder.SelectionStats exposing (view)
 
-{-| The side panel for a multi-selection (backlog B006): what the selected
-addresses hold and moved, and how money flows between them on the graph.
+{-| The side panel for a multi-selection (backlog B006), laid out as in the
+design prototype (v3): one block per kind of item, each with its numbers and
+a list that opens below them.
 
-Drawn here (frame, headings, rows) until the panel has a Figma component of
-its own: the generated side-panel rows assume the address panel's layout.
+  - Addresses: what moved on this graph into, out of and within the
+    selection, then the full history of the selected addresses (received,
+    sent, balance, active period), and the list of addresses with their
+    balance.
+  - Transactions: total value and period of the selected transactions, and
+    their list.
+
+Each list item can be taken out of the selection, as a Ctrl+click on its node
+would. The rows are the generated "Selection stats row"; the blocks, headings
+and lists are drawn here until the Figma panel has this layout.
 
 -}
 
 import Config.View as View
 import Css
-import Html.Styled exposing (Html)
-import Html.Styled.Attributes exposing (css, title)
+import Html.Styled exposing (Html, button, div, span, text)
+import Html.Styled.Attributes exposing (attribute, css, title)
 import Model.Pathfinder as Pathfinder
-import Model.Pathfinder.Selection exposing (MultiSelectOptions)
+import Model.Pathfinder.GraphFilter as GraphFilter
+import Model.Pathfinder.Id as Id
+import Model.Pathfinder.Selection exposing (MultiSelectOptions(..), SelectionList(..))
 import Model.Pathfinder.SelectionStats as SelectionStats
 import Msg.Pathfinder exposing (Msg(..))
 import RecordSetter as Rs
+import Theme.Colors as Colors
 import Theme.Html.GraphFilters as GraphFilters
+import Theme.Html.Icons as Icons
 import Time
-import Util.View exposing (onClickWithStop, testId)
+import Util.View exposing (onClickWithStop, testId, truncateLongIdentifierWithLengths)
 import View.Locale as Locale
 
 
@@ -32,43 +45,321 @@ view vc model selection =
         money =
             Locale.fiat vc.locale vc.preferredFiatCurrency
 
-        date =
-            Maybe.map ((*) 1000 >> Time.millisToPosix >> Locale.timestampDateUniform vc.locale)
-                >> Maybe.withDefault "–"
+        day =
+            (*) 1000 >> Time.millisToPosix >> Locale.timestampDateUniform vc.locale
 
-        row label value =
-            { label = label, value = value }
+        period first last =
+            case ( first, last ) of
+                ( Just f, Just l ) ->
+                    if day f == day l then
+                        day f
+
+                    else
+                        day f ++ " – " ++ day l
+
+                _ ->
+                    "–"
+
+        summary =
+            List.filterMap identity
+                [ if stats.addresses > 0 then
+                    Just (Locale.interpolated vc.locale "{0} addresses" [ String.fromInt stats.addresses ])
+
+                  else
+                    Nothing
+                , if stats.txs > 0 then
+                    Just (Locale.interpolated vc.locale "{0} transactions" [ String.fromInt stats.txs ])
+
+                  else
+                    Nothing
+                ]
+                |> String.join " · "
+
+        isOpen list =
+            List.member list model.openSelectionLists
+
+        addressItems =
+            stats.addressRows
+                |> List.map
+                    (\r ->
+                        listItem vc
+                            (MSelectedAddress r.id)
+                            [ cell [ Css.flexGrow (Css.num 1) ] (truncateLongIdentifierWithLengths 8 4 (Id.id r.id))
+                            , cell [ Css.textAlign Css.right, Css.fontWeight (Css.int 500) ] (r.balance |> Maybe.map money |> Maybe.withDefault "–")
+                            ]
+                    )
+
+        txItems =
+            stats.txRows
+                |> List.map
+                    (\r ->
+                        listItem vc
+                            (MSelectedTx r.id)
+                            [ cell [ Css.width (Css.px 92) ] (day r.timestamp)
+                            , cell [ Css.flexGrow (Css.num 1) ] (truncateLongIdentifierWithLengths 6 3 (Id.id r.id))
+                            , cell [ Css.textAlign Css.right, Css.fontWeight (Css.int 500) ] (money r.value)
+                            ]
+                    )
     in
-    GraphFilters.multiSelectionPanelWithAttributes
-        (GraphFilters.multiSelectionPanelAttributes
-            |> Rs.s_root [ testId "gs-selection-stats", css [ Css.marginRight (Css.px 16) ] ]
-            |> Rs.s_close
+    div
+        [ testId "gs-selection-stats"
+        , css
+            [ Css.width (Css.px 360)
+            , Css.padding (Css.px 16)
+            , Css.boxSizing Css.borderBox
+            , Css.borderRadius (Css.px 8)
+            , Css.property "background-color" Colors.white
+            , Css.property "box-shadow" ("0 2px 12px " ++ Colors.greyShadow)
+            , Css.property "color" Colors.greyBlue900
+            , Css.marginRight (Css.px 16)
+            , Css.maxHeight (Css.vh 80)
+            , Css.overflowY Css.auto
+            ]
+        ]
+        (div [ css [ Css.displayFlex, Css.alignItems Css.flexStart ] ]
+            [ div [ css [ Css.flexGrow (Css.num 1) ] ]
+                [ div [ css [ Css.fontSize (Css.px 20), Css.fontWeight (Css.int 600) ] ]
+                    [ text (Locale.interpolated vc.locale "{0} selected" [ String.fromInt (stats.addresses + stats.txs) ]) ]
+                , div [ css [ Css.fontSize (Css.px 12), Css.property "color" Colors.greyBlue500, Css.marginTop (Css.px 2) ] ]
+                    [ text summary ]
+                ]
+            , span
                 [ testId "gs-selection-stats-close"
-                , title (Locale.string vc.locale "Close")
-                , css [ Css.cursor Css.pointer ]
+                , title (Locale.string vc.locale "Clear selection")
+                , css [ Css.cursor Css.pointer, Css.displayFlex ]
                 , onClickWithStop UserClosedDetailsView
                 ]
+                [ Icons.iconsCloseBlack {} ]
+            ]
+            :: (if stats.addresses > 0 then
+                    block (Locale.string vc.locale "Addresses")
+                        ([ subheading
+                            (Locale.string vc.locale "Counts only the transfers shown on the graph")
+                            (Locale.string vc.locale "On this graph")
+                            (if GraphFilter.isActive model.graphFilter then
+                                Just (Locale.string vc.locale "after filters")
+
+                             else
+                                Nothing
+                            )
+                         , statRow (Locale.string vc.locale "Into the selection") (money stats.inflow) (Locale.string vc.locale "From addresses that are not selected")
+                         , statRow (Locale.string vc.locale "Out of the selection") (money stats.outflow) (Locale.string vc.locale "To addresses that are not selected")
+                         , statRow (Locale.string vc.locale "Within the selection") (money stats.between) (Locale.string vc.locale "Between the selected addresses")
+                         ]
+                            ++ (case stats.txsBetween of
+                                    Just n ->
+                                        [ statRow (Locale.string vc.locale "Transactions between the two") (String.fromInt n) "" ]
+
+                                    Nothing ->
+                                        []
+                               )
+                            ++ [ subheading
+                                    (Locale.string vc.locale "Every transfer of these addresses, also those not on the graph")
+                                    (Locale.string vc.locale "Full history")
+                                    Nothing
+                               , statRow (Locale.string vc.locale "Received") (money stats.received) ""
+                               , statRow (Locale.string vc.locale "Sent") (money stats.sent) ""
+                               , statRow (Locale.string vc.locale "Balance now") (money stats.balance) ""
+                               , statRow (Locale.string vc.locale "Active") (period stats.firstActivity stats.lastActivity) ""
+                               , listToggle "gs-selection-list-addresses" (Locale.string vc.locale "Selected addresses") stats.addresses (isOpen SelectedAddressesList) SelectedAddressesList
+                               ]
+                            ++ (if isOpen SelectedAddressesList then
+                                    [ listBox [ Locale.string vc.locale "Address", Locale.string vc.locale "Balance" ] addressItems ]
+
+                                else
+                                    []
+                               )
+                        )
+
+                else
+                    []
+               )
+            ++ (if stats.txs > 0 then
+                    block (Locale.string vc.locale "Transactions")
+                        ([ statRow (Locale.string vc.locale "Total value") (money stats.txValue) ""
+                         , statRow (Locale.string vc.locale "When") (period stats.txFirst stats.txLast) ""
+                         , listToggle "gs-selection-list-txs" (Locale.string vc.locale "Selected transactions") stats.txs (isOpen SelectedTxsList) SelectedTxsList
+                         ]
+                            ++ (if isOpen SelectedTxsList then
+                                    [ listBox [ Locale.string vc.locale "Timestamp", Locale.string vc.locale "Tx hash", Locale.string vc.locale "Value" ] txItems ]
+
+                                else
+                                    []
+                               )
+                        )
+
+                else
+                    []
+               )
         )
-        { root =
-            { title = Locale.interpolated vc.locale "{0} selected" [ String.fromInt (stats.addresses + stats.txs) ]
-            , summary =
-                Locale.interpolated vc.locale
-                    "{0} addresses · {1} transactions · {2} clusters"
-                    [ String.fromInt stats.addresses, String.fromInt stats.txs, String.fromInt stats.clusters ]
-            , graphHeading = Locale.string vc.locale "On this graph"
-            , allTimeHeading = Locale.string vc.locale "Selected addresses, all time"
-            , footnote = Locale.string vc.locale "Flows count only the transactions on the graph."
-            , txsBetweenVisible = stats.txsBetween /= Nothing
-            }
-        , inflow = row (Locale.string vc.locale "Inflow from outside") (money stats.inflow)
-        , outflow = row (Locale.string vc.locale "Outflow to outside") (money stats.outflow)
-        , between = row (Locale.string vc.locale "Between selected") (money stats.between)
-        , txsBetween =
-            row (Locale.string vc.locale "Transactions between the two")
-                (stats.txsBetween |> Maybe.map String.fromInt |> Maybe.withDefault "")
-        , received = row (Locale.string vc.locale "Total received") (money stats.received)
-        , sent = row (Locale.string vc.locale "Total sent") (money stats.sent)
-        , balance = row (Locale.string vc.locale "Balance") (money stats.balance)
-        , firstUsage = row (Locale.string vc.locale "First usage") (date stats.firstActivity)
-        , lastUsage = row (Locale.string vc.locale "Last usage") (date stats.lastActivity)
-        }
+
+
+block : String -> List (Html Msg) -> List (Html Msg)
+block title content =
+    [ div [ css [ Css.marginTop (Css.px 16), Css.paddingTop (Css.px 12), Css.borderTop3 (Css.px 1) Css.solid Css.transparent, Css.property "border-top-color" Colors.greyBlue50 ] ]
+        (div [ css [ Css.fontSize (Css.px 14), Css.fontWeight (Css.int 600), Css.marginBottom (Css.px 4) ] ] [ text title ]
+            :: content
+        )
+    ]
+
+
+subheading : String -> String -> Maybe String -> Html Msg
+subheading tooltip label note =
+    div
+        [ title tooltip
+        , css
+            [ Css.fontSize (Css.px 11)
+            , Css.fontWeight (Css.int 600)
+            , Css.property "color" Colors.greyBlue500
+            , Css.marginTop (Css.px 8)
+            , Css.marginBottom (Css.px 2)
+            , Css.displayFlex
+            , Css.property "gap" "6px"
+            ]
+        ]
+        [ text label
+        , note |> Maybe.map (\n -> span [ css [ Css.fontWeight (Css.int 400) ] ] [ text n ]) |> Maybe.withDefault (text "")
+        ]
+
+
+statRow : String -> String -> String -> Html Msg
+statRow label value tooltip =
+    GraphFilters.selectionStatsRowWithAttributes
+        (GraphFilters.selectionStatsRowAttributes
+            |> Rs.s_root
+                ((if String.isEmpty tooltip then
+                    []
+
+                  else
+                    [ title tooltip ]
+                 )
+                    ++ [ css [ Css.width (Css.pct 100) |> Css.important ] ]
+                )
+        )
+        { root = { label = label, value = value } }
+
+
+listToggle : String -> String -> Int -> Bool -> SelectionList -> Html Msg
+listToggle tid label count open list =
+    button
+        [ testId tid
+        , attribute "aria-expanded"
+            (if open then
+                "true"
+
+             else
+                "false"
+            )
+        , onClickWithStop (UserToggledSelectionList list)
+        , css
+            [ Css.displayFlex
+            , Css.alignItems Css.center
+            , Css.property "gap" "6px"
+            , Css.width (Css.pct 100)
+            , Css.marginTop (Css.px 8)
+            , Css.padding2 (Css.px 6) (Css.px 4)
+            , Css.border Css.zero
+            , Css.borderRadius (Css.px 4)
+            , Css.property "background-color" "transparent"
+            , Css.property "color" Colors.greyBlue900
+            , Css.property "font" "inherit"
+            , Css.fontSize (Css.px 13)
+            , Css.fontWeight (Css.int 600)
+            , Css.cursor Css.pointer
+            , Css.hover [ Css.property "background-color" Colors.greyBlue50 ]
+            ]
+        ]
+        [ span
+            [ css
+                [ Css.displayFlex
+                , Css.property "transition" "transform 0.15s"
+                , Css.property "transform"
+                    (if open then
+                        "rotate(0deg)"
+
+                     else
+                        "rotate(-90deg)"
+                    )
+                ]
+            ]
+            [ Icons.iconsChevronDownThick {} ]
+        , span [ css [ Css.flexGrow (Css.num 1), Css.textAlign Css.left ] ] [ text label ]
+        , span [ css [ Css.property "color" Colors.greyBlue500, Css.fontWeight (Css.int 400) ] ] [ text (String.fromInt count) ]
+        ]
+
+
+listBox : List String -> List (Html Msg) -> Html Msg
+listBox headings items =
+    div [ css [ Css.marginTop (Css.px 4), Css.fontSize (Css.px 12) ] ]
+        (div
+            [ css
+                [ Css.displayFlex
+                , Css.property "gap" "8px"
+                , Css.padding2 (Css.px 4) (Css.px 4)
+                , Css.property "color" Colors.greyBlue500
+                , Css.fontSize (Css.px 11)
+                , Css.paddingRight (Css.px 34)
+                ]
+            ]
+            (List.indexedMap
+                (\i h ->
+                    span
+                        [ css
+                            (if i == List.length headings - 1 then
+                                [ Css.flexGrow (Css.num 1), Css.textAlign Css.right ]
+
+                             else if i == 0 && List.length headings > 2 then
+                                [ Css.width (Css.px 92) ]
+
+                             else
+                                [ Css.flexGrow (Css.num 1) ]
+                            )
+                        ]
+                        [ text h ]
+                )
+                headings
+            )
+            :: items
+        )
+
+
+listItem : View.Config -> MultiSelectOptions -> List (Html Msg) -> Html Msg
+listItem vc item cells =
+    div
+        [ testId "gs-selection-list-item"
+        , css
+            [ Css.displayFlex
+            , Css.alignItems Css.center
+            , Css.property "gap" "8px"
+            , Css.padding2 (Css.px 5) (Css.px 4)
+            , Css.borderRadius (Css.px 4)
+            , Css.hover [ Css.property "background-color" Colors.greyBlue20 ]
+            ]
+        ]
+        (cells
+            ++ [ button
+                    [ testId "gs-selection-list-remove"
+                    , title (Locale.string vc.locale "Remove from selection")
+                    , onClickWithStop (UserClickedRemoveFromSelection item)
+                    , css
+                        [ Css.width (Css.px 22)
+                        , Css.height (Css.px 22)
+                        , Css.flexShrink Css.zero
+                        , Css.border Css.zero
+                        , Css.borderRadius (Css.px 11)
+                        , Css.property "background-color" "transparent"
+                        , Css.property "color" Colors.greyBlue500
+                        , Css.fontSize (Css.px 16)
+                        , Css.lineHeight (Css.px 22)
+                        , Css.cursor Css.pointer
+                        , Css.hover [ Css.property "background-color" Colors.greyBlue50, Css.property "color" Colors.greyBlue900 ]
+                        ]
+                    ]
+                    [ text "−" ]
+               ]
+        )
+
+
+cell : List Css.Style -> String -> Html Msg
+cell styles content =
+    span [ css (Css.whiteSpace Css.noWrap :: Css.overflow Css.hidden :: Css.textOverflow Css.ellipsis :: Css.minWidth Css.zero :: styles) ] [ text content ]

@@ -12,6 +12,9 @@ counts as 0.
     selection from outside, out of it, and among the selected addresses.
   - `txsBetween`: for exactly two selected addresses, the transactions on the
     graph that involve both.
+  - `addressRows`, `txRows`: the selected addresses (balance) and
+    transactions (time, value; a UTXO tx by its total output), for the
+    panel's lists; `txValue`, `txFirst`, `txLast` sum them up.
 
 -}
 
@@ -22,7 +25,7 @@ import Model.Pathfinder.Address as Address
 import Model.Pathfinder.Id as Id exposing (Id)
 import Model.Pathfinder.Network exposing (Network)
 import Model.Pathfinder.Selection exposing (MultiSelectOptions(..))
-import Model.Pathfinder.Tx exposing (Tx, TxType(..))
+import Model.Pathfinder.Tx as Tx exposing (Tx, TxType(..))
 import RemoteData
 import Set exposing (Set)
 
@@ -41,6 +44,11 @@ type alias Stats =
     , outflow : Float
     , between : Float
     , txsBetween : Maybe Int
+    , addressRows : List { id : Id, balance : Maybe Float }
+    , txRows : List { id : Id, timestamp : Int, value : Float }
+    , txValue : Float
+    , txFirst : Maybe Int
+    , txLast : Maybe Int
     }
 
 
@@ -86,6 +94,32 @@ compute fiatCode selection network =
             network.txs
                 |> Dict.values
                 |> List.foldl (addFlows fiat addressIds) { inflow = 0, outflow = 0, between = 0 }
+
+        txRows =
+            selection
+                |> List.filterMap
+                    (\o ->
+                        case o of
+                            MSelectedTx id ->
+                                Dict.get id network.txs
+                                    |> Maybe.map
+                                        (\tx ->
+                                            { id = id
+                                            , timestamp = Tx.getRawTimestamp tx
+                                            , value =
+                                                case tx.type_ of
+                                                    Account t ->
+                                                        fiat t.value
+
+                                                    Utxo t ->
+                                                        fiat t.raw.totalOutput
+                                            }
+                                        )
+
+                            MSelectedAddress _ ->
+                                Nothing
+                    )
+                |> List.sortBy (.timestamp >> negate)
     in
     { addresses = Set.size addressIds
     , txs = txCount
@@ -110,6 +144,27 @@ compute fiatCode selection network =
 
             _ ->
                 Nothing
+    , addressRows =
+        selection
+            |> List.filterMap
+                (\o ->
+                    case o of
+                        MSelectedAddress id ->
+                            Just
+                                { id = id
+                                , balance =
+                                    Dict.get id network.addresses
+                                        |> Maybe.andThen (.data >> RemoteData.toMaybe)
+                                        |> Maybe.map (\d -> allAssets d.balance d.tokenBalances)
+                                }
+
+                        MSelectedTx _ ->
+                            Nothing
+                )
+    , txRows = txRows
+    , txValue = txRows |> List.map .value |> List.sum
+    , txFirst = txRows |> List.map .timestamp |> List.minimum
+    , txLast = txRows |> List.map .timestamp |> List.maximum
     }
 
 
