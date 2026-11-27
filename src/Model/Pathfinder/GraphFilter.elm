@@ -42,6 +42,7 @@ import Api.Data
 import Config.Pathfinder exposing (TracingMode(..))
 import Date
 import Dict exposing (Dict)
+import Maybe.Extra
 import Model.Locale as Locale
 import Model.Pathfinder.AggEdge exposing (AggEdge)
 import Model.Pathfinder.Id as Id exposing (Id)
@@ -590,17 +591,18 @@ type alias Bucket =
     }
 
 
-{-| Money moved per day on the graph, for the activity strip: from the day of
-the first transfer to the day of the last, one bucket per day, or per several
-days when that would make more than `maxBuckets` bars. Only transfers that
-pass the asset and value filters count, so the strip shows what the time
-filter picks from. Empty in the aggregated mode, which has no times.
+{-| Money moved on the graph per bar, for the activity strip: from the day of
+the first transfer to the day of the last. Only transfers that pass the asset
+and value filters count, so the strip shows what the time filter picks from.
+Empty in the aggregated mode, which has no times.
 
-A long stretch without transfers would squeeze everything else into a few
-bars (transfers in 2019 and 2024: two bars of a month each). So while the
-span needs more than `maxBuckets` bars, the longest empty stretch is left out
-if it is at least `minGapDays` and a fifth of the span, at most `maxGaps`
-times. The first bar after one carries its length in `gapBefore`.
+As in the design prototype (v3):
+
+  - A bar is a day, a week or 30 days: the shortest that leaves at most
+    `maxBuckets` bars. Never less than a day, the filter has no hours.
+  - A quiet stretch of at least four weeks between transfers is folded (at
+    most the `maxFolds` longest), so the activity gets the width. The first
+    bar after a fold carries the fold's length in days in `gapBefore`.
 
 -}
 activity : String -> Time.Zone -> Int -> TracingMode -> Model -> Network -> List Bucket
@@ -623,142 +625,112 @@ activity fiatCode zone maxBuckets mode model network =
                         , txFiatValue fiatCode tx |> Maybe.withDefault 0
                         )
                     )
-
-        times =
-            List.map (Tuple.first >> Time.posixToMillis) counted
     in
-    case ( mode, List.minimum times ) of
+    case ( mode, counted |> List.map (Tuple.first >> Time.posixToMillis) |> List.minimum ) of
         ( TransactionTracingMode, Just first ) ->
             let
                 start =
                     Time.Extra.floor Time.Extra.Day zone (Time.millisToPosix first)
 
-                dayOf t =
-                    Time.Extra.diff Time.Extra.Day zone start t
-
                 perDay =
                     counted
                         |> List.foldl
-                            (\( t, v ) -> Dict.update (dayOf t) (Maybe.withDefault 0 >> (+) v >> Just))
+                            (\( t, v ) -> Dict.update (Time.Extra.diff Time.Extra.Day zone start t) (Maybe.withDefault 0 >> (+) v >> Just))
                             Dict.empty
+
+                days =
+                    (Dict.keys perDay |> List.maximum |> Maybe.withDefault 0) + 1
+
+                layouts =
+                    List.map (stripLayout perDay days) [ 1, 7, 30 ]
+
+                layout =
+                    layouts
+                        |> List.filter (\l -> l.bars <= maxBuckets)
+                        |> List.head
+                        |> Maybe.Extra.orElse (List.reverse layouts |> List.head)
 
                 dayStart d =
                     Time.Extra.add Time.Extra.Day d zone start
+            in
+            case layout of
+                Just { daysPerBar, bins, folds } ->
+                    let
+                        binCount =
+                            ceiling (toFloat days / toFloat daysPerBar)
 
-                segments =
-                    activeSegments maxBuckets (Dict.keys perDay)
+                        folded i =
+                            List.any (\( a, b ) -> i > a && i < b) folds
 
-                gaps =
-                    List.length segments - 1
-
-                daysPerBucket =
-                    max 1
-                        (ceiling
-                            (toFloat (segments |> List.map (\( a, b ) -> b - a + 1) |> List.sum)
-                                / toFloat (max 1 (maxBuckets - gaps))
-                            )
-                        )
-
-                bucketsOf previousEnd ( a, b ) =
-                    List.range 0 ((b - a) // daysPerBucket)
+                        gapBefore i =
+                            folds
+                                |> List.filter (\( _, b ) -> b == i)
+                                |> List.head
+                                |> Maybe.map (\( a, b ) -> (b - a - 1) * daysPerBar)
+                    in
+                    List.range 0 (binCount - 1)
+                        |> List.filter (folded >> not)
                         |> List.map
                             (\i ->
                                 let
                                     from =
-                                        a + i * daysPerBucket
+                                        i * daysPerBar
 
                                     until =
-                                        min b (from + daysPerBucket - 1)
+                                        min (days - 1) (from + daysPerBar - 1)
                                 in
                                 { period =
                                     { from = dayStart from
                                     , until = dayStart (until + 1) |> Time.posixToMillis |> (+) -1 |> Time.millisToPosix
                                     }
-                                , value =
-                                    List.range from until
-                                        |> List.filterMap (\d -> Dict.get d perDay)
-                                        |> List.sum
-                                , gapBefore =
-                                    case ( i, previousEnd ) of
-                                        ( 0, Just e ) ->
-                                            Just (a - e - 1)
-
-                                        _ ->
-                                            Nothing
+                                , value = Dict.get i bins |> Maybe.withDefault 0
+                                , gapBefore = gapBefore i
                                 }
                             )
-            in
-            segments
-                |> List.foldl
-                    (\(( _, b ) as segment) ( previousEnd, acc ) ->
-                        ( Just b, acc ++ bucketsOf previousEnd segment )
-                    )
-                    ( Nothing, [] )
-                |> Tuple.second
+
+                Nothing ->
+                    []
 
         _ ->
             []
 
 
-{-| Shorter gaps are always drawn as empty bars.
+{-| At most this many quiet stretches are folded, the longest.
 -}
-minGapDays : Int
-minGapDays =
-    7
+maxFolds : Int
+maxFolds =
+    3
 
 
-maxGaps : Int
-maxGaps =
-    5
-
-
-{-| The days with transfers (ascending day numbers) as the stretches the strip
-draws, first and last day of each; the stretches between them are left out.
-See `activity`.
+{-| The strip with bars of `daysPerBar` days: the money per bar (`bins`, by
+bar number), the folded stretches (bar before, bar after; both have
+transfers) and how many bars are left to draw.
 -}
-activeSegments : Int -> List Int -> List ( Int, Int )
-activeSegments maxBuckets days =
-    case ( List.head days, List.reverse days |> List.head ) of
-        ( Just first, Just last ) ->
-            let
-                -- empty stretches between days with transfers: (day before, day after)
-                holes =
-                    List.map2 Tuple.pair days (List.drop 1 days)
-                        |> List.filter (\( a, b ) -> b - a - 1 >= minGapDays)
-                        |> List.sortBy (\( a, b ) -> a - b)
+stripLayout : Dict Int Float -> Int -> Int -> { daysPerBar : Int, bins : Dict Int Float, folds : List ( Int, Int ), bars : Int }
+stripLayout perDay days daysPerBar =
+    let
+        bins =
+            Dict.foldl (\d v -> Dict.update (d // daysPerBar) (Maybe.withDefault 0 >> (+) v >> Just)) Dict.empty perDay
 
-                length ( a, b ) =
-                    b - a - 1
+        active =
+            Dict.keys bins
 
-                pick span candidates chosen =
-                    case candidates of
-                        hole :: rest ->
-                            if
-                                List.length chosen
-                                    < maxGaps
-                                    && span
-                                    > maxBuckets
-                                    && toFloat (length hole)
-                                    * 5
-                                    >= toFloat span
-                            then
-                                pick (span - length hole) rest (hole :: chosen)
+        -- four weeks, in bars; a fold of a single bar would win nothing
+        minEmpty =
+            max 2 (ceiling (28 / toFloat daysPerBar))
 
-                            else
-                                chosen
+        folds =
+            List.map2 Tuple.pair active (List.drop 1 active)
+                |> List.filter (\( a, b ) -> b - a - 1 >= minEmpty)
+                |> List.sortBy (\( a, b ) -> a - b)
+                |> List.take maxFolds
+                |> List.sortBy Tuple.first
 
-                        [] ->
-                            chosen
-
-                cuts =
-                    pick (last - first + 1) holes []
-                        |> List.sortBy Tuple.first
-            in
-            List.foldr
-                (\( before, after ) ( segmentEnd, acc ) -> ( before, ( after, segmentEnd ) :: acc ))
-                ( last, [] )
-                cuts
-                |> (\( firstEnd, acc ) -> ( first, firstEnd ) :: acc)
-
-        _ ->
-            []
+        binCount =
+            ceiling (toFloat days / toFloat daysPerBar)
+    in
+    { daysPerBar = daysPerBar
+    , bins = bins
+    , folds = folds
+    , bars = binCount - List.sum (List.map (\( a, b ) -> b - a - 1) folds)
+    }
