@@ -498,13 +498,13 @@ timeSection vc model =
                             text ""
 
                         OneDay ->
-                            dateField "gs-filter-day" bounds (dateValue (Maybe.map .from f.period)) GraphFilterMsg.UserChangedDay
+                            dateField vc "gs-filter-day" bounds (dateValue (Maybe.map .from f.period)) GraphFilterMsg.UserChangedDay
 
                         DateRange ->
                             div [ css [ Css.displayFlex, Css.alignItems Css.center, Css.property "gap" "8px" ] ]
-                                [ dateField "gs-filter-from" bounds (dateValue (Maybe.map .from f.period)) GraphFilterMsg.UserChangedFrom
+                                [ dateField vc "gs-filter-from" bounds (dateValue (Maybe.map .from f.period)) GraphFilterMsg.UserChangedFrom
                                 , span [ css [ Css.property "color" Colors.greyBlue500 ] ] [ Locale.text vc.locale "to" ]
-                                , dateField "gs-filter-until" bounds (dateValue (Maybe.map .until f.period)) GraphFilterMsg.UserChangedUntil
+                                , dateField vc "gs-filter-until" bounds (dateValue (Maybe.map .until f.period)) GraphFilterMsg.UserChangedUntil
                                 ]
                     ]
         ]
@@ -519,8 +519,11 @@ periodLabel vc mode { from, until } =
         Locale.timestampDateUniform vc.locale from ++ " – " ++ Locale.timestampDateUniform vc.locale until
 
 
-dateField : String -> List (Html.Attribute Msg) -> String -> (String -> GraphFilterMsg.Msg) -> Html Msg
-dateField tid bounds value toMsg =
+{-| A native date input. The browser draws its picker; `color-scheme` makes it
+follow the app's light or dark mode rather than the system's.
+-}
+dateField : View.Config -> String -> List (Html.Attribute Msg) -> String -> (String -> GraphFilterMsg.Msg) -> Html Msg
+dateField vc tid bounds value toMsg =
     input
         ([ HA.type_ "date"
          , testId tid
@@ -535,6 +538,14 @@ dateField tid bounds value toMsg =
             , Css.border3 (Css.px 1) Css.solid Css.transparent
             , Css.property "border-color" Colors.greyBlue200
             , Css.property "color" Colors.greyBlue900
+            , Css.property "background-color" Colors.white
+            , Css.property "color-scheme"
+                (if vc.lightmode then
+                    "light"
+
+                 else
+                    "dark"
+                )
             , Css.boxSizing Css.borderBox
             , Css.fontSize (Css.px 12)
             ]
