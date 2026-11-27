@@ -77,25 +77,20 @@ node look { x, y, radius } =
         []
 
 
-{-| The halo along an edge, `width` wide in total: the rim as a wider stroke,
-the band on top of it. Both take the edge's path (`d`), and go below the
-edge's own line.
+{-| The halo along an edge, `width` wide: a light blue band below the edge's
+own line, without a rim. Subtler than on nodes, as in the design prototype,
+where a focused edge only glows. Takes the edge's path (`d`).
 -}
 edge : Float -> Attribute msg -> List (Svg msg)
 edge width d =
-    let
-        stroke color w =
-            path
-                [ d
-                , css
-                    [ Css.property "fill" "none" |> Css.important
-                    , Css.property "stroke" color
-                    , Css.property "stroke-width" (String.fromFloat w)
-                    , Css.property "stroke-linecap" "round"
-                    ]
-                ]
-                []
-    in
-    [ stroke (rim Selected) width
-    , stroke (fill Selected) (width - 2 * rimWidth)
+    [ path
+        [ d
+        , css
+            [ Css.property "fill" "none" |> Css.important
+            , Css.property "stroke" (fill Selected)
+            , Css.property "stroke-width" (String.fromFloat width)
+            , Css.property "stroke-linecap" "round"
+            ]
+        ]
+        []
     ]

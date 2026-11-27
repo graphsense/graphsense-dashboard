@@ -505,7 +505,7 @@ coloredPath c =
                 ((if c.highlight then
                     -- the selection halo, as on nodes (design review
                     -- 2026-11-27), instead of the generated highlight line
-                    Halo.edge (strokeWidth + 4) p ++ [ hackyRect ]
+                    Halo.edge (strokeWidth + 3) p ++ [ hackyRect ]
 
                   else
                     []

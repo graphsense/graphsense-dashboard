@@ -259,7 +259,7 @@ view vc pc capabilities searchHighlight level address annotation =
                         |> Tooltip.withOpenDelay 100
                     )
 
-        -- as in the design prototype: bigger than the cluster ring, behind
+        -- as in the design prototype: a bit bigger than the cluster ring, behind
         -- it and the node (design review 2026-11-27)
         halo =
             if highlightVisible then
@@ -276,7 +276,7 @@ view vc pc capabilities searchHighlight level address annotation =
                     )
                     { x = ring.x + ring.width / 2
                     , y = ring.y + ring.height / 2
-                    , radius = 36
+                    , radius = 33
                     }
                 ]
 
@@ -336,7 +336,10 @@ view vc pc capabilities searchHighlight level address annotation =
                         |> onMouseLeave
                     ]
                 |> Rs.s_nodeFrame annAttr
-                |> Rs.s_clusterColor clusterStroke
+                -- the cluster ring right around the node, no gap (design
+                -- review 2026-11-27); later attributes win over the generated
+                -- radius
+                |> Rs.s_clusterColor (clusterStroke ++ [ Svg.rx "23.5", Svg.ry "23.5" ])
             )
             { root =
                 { addressId =

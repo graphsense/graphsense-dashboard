@@ -576,7 +576,7 @@ view vc searchHighlight conversion displacementIndex inputAddress outputAddress 
         )
         ((if hl then
             -- the selection halo, as on nodes (design review 2026-11-27)
-            Halo.edge (Theme.aggregatedLinkHighlightLine_details.strokeWidth + 4) (Svg.d pat)
+            Halo.edge (Theme.aggregatedLinkHighlightLine_details.strokeWidth + 3) (Svg.d pat)
 
           else
             []
