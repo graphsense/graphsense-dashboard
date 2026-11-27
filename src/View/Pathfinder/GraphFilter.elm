@@ -546,6 +546,10 @@ dateField vc tid bounds value toMsg =
                  else
                     "dark"
                 )
+
+            -- the picker's background is the browser's; only its accent
+            -- (chosen day, highlights) can take the app's blue
+            , Css.property "accent-color" Colors.blue500
             , Css.boxSizing Css.borderBox
             , Css.fontSize (Css.px 12)
             ]

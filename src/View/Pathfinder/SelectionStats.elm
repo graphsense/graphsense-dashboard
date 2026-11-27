@@ -64,15 +64,27 @@ view vc model selection =
                 _ ->
                     "–"
 
+        count n one many =
+            if n == 1 then
+                one
+
+            else
+                many
+
         summary =
             List.filterMap identity
                 [ if stats.addresses > 0 then
-                    Just (Locale.interpolated vc.locale "{0} addresses" [ String.fromInt stats.addresses ])
+                    Just (count stats.addresses (Locale.string vc.locale "1 address") (Locale.interpolated vc.locale "{0} addresses" [ String.fromInt stats.addresses ]))
 
                   else
                     Nothing
                 , if stats.txs > 0 then
-                    Just (Locale.interpolated vc.locale "{0} transactions" [ String.fromInt stats.txs ])
+                    Just (count stats.txs (Locale.string vc.locale "1 transaction") (Locale.interpolated vc.locale "{0} transactions" [ String.fromInt stats.txs ]))
+
+                  else
+                    Nothing
+                , if stats.clusters > 0 then
+                    Just (count stats.clusters (Locale.string vc.locale "1 cluster") (Locale.interpolated vc.locale "{0} clusters" [ String.fromInt stats.clusters ]))
 
                   else
                     Nothing
