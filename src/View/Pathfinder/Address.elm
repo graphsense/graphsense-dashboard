@@ -41,6 +41,7 @@ import Util.View exposing (none, onClickWithStop, testId, testKey, truncateLongI
 import Util.View.Loadingspinner as Loadingspinner
 import View.CurrencyMeta as CurrencyMeta
 import View.Locale as Locale
+import View.Pathfinder.Halo as Halo
 
 
 view : View.Config -> Pathfinder.Config -> NetworkCapabilities -> Highlight -> DetailLevel -> Address -> Maybe Annotations.AnnotationItem -> Svg Msg
@@ -257,6 +258,30 @@ view vc pc capabilities searchHighlight level address annotation =
                     (Util.Tooltip.tooltipConfig vc TooltipMsg
                         |> Tooltip.withOpenDelay 100
                     )
+
+        -- as in the design prototype: bigger than the cluster ring, behind
+        -- it and the node (design review 2026-11-27)
+        halo =
+            if highlightVisible then
+                let
+                    ring =
+                        GraphComponents.addressNodeDevHighlightColor_details
+                in
+                [ Halo.node
+                    (if address.selected then
+                        Halo.Selected
+
+                     else
+                        Halo.SearchMatch
+                    )
+                    { x = ring.x + ring.width / 2
+                    , y = ring.y + ring.height / 2
+                    , radius = 36
+                    }
+                ]
+
+            else
+                []
     in
     g
         ([ translate
@@ -311,44 +336,7 @@ view vc pc capabilities searchHighlight level address annotation =
                         |> onMouseLeave
                     ]
                 |> Rs.s_nodeFrame annAttr
-                |> Rs.s_clusterColor
-                    (clusterStroke
-                        -- the halo below reaches into the cluster ring's place;
-                        -- with it, the ring moves out so a white gap keeps the
-                        -- two apart (design review 2026-11-27). Later attributes win
-                        -- over the generated rx/ry
-                        ++ (if highlightVisible then
-                                [ Svg.rx "34", Svg.ry "34" ]
-
-                            else
-                                []
-                           )
-                    )
-                -- the selection as in the prototype (design review 2026-11-27): a light
-                -- blue halo behind the node with a thin blue rim; the current
-                -- search match, if not selected, fainter with a dashed rim.
-                -- Overrides the generated ring until the Figma node has it
-                |> Rs.s_highlightColor
-                    (Svg.rx "30"
-                        :: Svg.ry "30"
-                        :: (if address.selected then
-                                [ css
-                                    [ Css.property "fill" Colors.blue100 |> Css.important
-                                    , Css.property "stroke" Colors.blue400 |> Css.important
-                                    , Css.property "stroke-width" "1.5" |> Css.important
-                                    ]
-                                ]
-
-                            else
-                                [ css
-                                    [ Css.property "fill" Colors.blue50 |> Css.important
-                                    , Css.property "stroke" Colors.blue500 |> Css.important
-                                    , Css.property "stroke-width" "1.5" |> Css.important
-                                    , Css.property "stroke-dasharray" "3 2" |> Css.important
-                                    ]
-                                ]
-                           )
-                    )
+                |> Rs.s_clusterColor clusterStroke
             )
             { root =
                 { addressId =
@@ -359,7 +347,10 @@ view vc pc capabilities searchHighlight level address annotation =
                         address.id
                             |> Id.id
                             |> truncateLongIdentifierWithLengths 8 4
-                , highlightVisible = highlightVisible
+
+                -- the generated ring sits above the cluster ring; the halo
+                -- is drawn behind the whole node instead, see `halo`
+                , highlightVisible = False
                 , clusterVisible = (address.clusterColor /= Nothing) && pc.highlightClusterFriends
                 , expandLeftVisible = expandVisible Incoming
                 , expandRightVisible = expandVisible Outgoing
@@ -452,6 +443,7 @@ view vc pc capabilities searchHighlight level address annotation =
                 }
             }
             :: label
+            |> (++) halo
         )
 
 

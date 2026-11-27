@@ -17,7 +17,7 @@ import Msg.Pathfinder exposing (Msg(..))
 import RecordSetter as Rs
 import Svg.PathD exposing (Segment(..), pathD)
 import Svg.Styled exposing (Svg, g, path)
-import Svg.Styled.Attributes as Svg exposing (css, filter)
+import Svg.Styled.Attributes as Svg exposing (css)
 import Svg.Styled.Events exposing (onMouseOver)
 import Theme.Colors as Colors
 import Theme.Svg.GraphComponents as GraphComponents
@@ -26,6 +26,7 @@ import Util.Graph exposing (mousedown)
 import Util.TextDimensions
 import Util.View exposing (onClickWithStop, pointer, testId, truncateLongIdentifierWithLengths)
 import View.Locale as Locale
+import View.Pathfinder.Halo as Halo
 import View.Pathfinder.Tx.Utils exposing (Pos, toPosition)
 
 
@@ -574,23 +575,8 @@ view vc searchHighlight conversion displacementIndex inputAddress outputAddress 
             ++ dimmedOpacity searchHighlight
         )
         ((if hl then
-            [ path
-                [ Svg.d pat
-
-                -- , Svg.strokeDasharray "5, 5"
-                , css Theme.aggregatedLinkHighlightLine_details.styles
-                , pointer
-                , css
-                    [ Css.property "stroke-width" <| String.fromFloat Theme.aggregatedLinkHighlightLine_details.strokeWidth
-                    , Css.property "stroke" <| Colors.pathMiddle
-                    , Css.property "opacity" "0.6"
-                    , Css.property "fill" "none" |> Css.important
-                    , Css.property "stroke-linecap" "round"
-                    ]
-                , filter "url(#dropShadowEdgeHighlight)"
-                ]
-                []
-            ]
+            -- the selection halo, as on nodes (design review 2026-11-27)
+            Halo.edge (Theme.aggregatedLinkHighlightLine_details.strokeWidth + 4) (Svg.d pat)
 
           else
             []
