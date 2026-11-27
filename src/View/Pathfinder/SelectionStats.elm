@@ -19,8 +19,9 @@ and lists are drawn here until the Figma panel has this layout.
 
 import Config.View as View
 import Css
+import Css.Pathfinder exposing (sidePanelCss)
 import Html.Styled exposing (Html, button, div, span, text)
-import Html.Styled.Attributes exposing (attribute, css, title)
+import Html.Styled.Attributes exposing (css, title)
 import Model.Pathfinder as Pathfinder
 import Model.Pathfinder.GraphFilter as GraphFilter
 import Model.Pathfinder.Id as Id
@@ -31,9 +32,11 @@ import RecordSetter as Rs
 import Theme.Colors as Colors
 import Theme.Html.GraphFilters as GraphFilters
 import Theme.Html.Icons as Icons
+import Theme.Html.SidePanelComponents as SidePanelComponents
 import Time
 import Util.View exposing (onClickWithStop, testId, truncateLongIdentifierWithLengths)
 import View.Locale as Locale
+import View.Pathfinder.Details exposing (dataTab)
 
 
 view : View.Config -> Pathfinder.Model -> List MultiSelectOptions -> Html Msg
@@ -104,94 +107,101 @@ view vc model selection =
     div
         [ testId "gs-selection-stats"
         , css
-            [ Css.width (Css.px 360)
-            , Css.padding (Css.px 16)
-            , Css.boxSizing Css.borderBox
-            , Css.borderRadius (Css.px 8)
-            , Css.property "background-color" Colors.white
-            , Css.property "box-shadow" ("0 2px 12px " ++ Colors.greyShadow)
-            , Css.property "color" Colors.greyBlue900
-            , Css.marginRight (Css.px 16)
-            , Css.maxHeight (Css.vh 80)
-            , Css.overflowY Css.auto
-            ]
+            (SidePanelComponents.sidePanelAddress_details.styles
+                ++ sidePanelCss
+                ++ [ Css.width (Css.px 360)
+                   , Css.marginRight (Css.px 16)
+                   , Css.property "box-shadow" ("0 2px 12px " ++ Colors.greyShadow)
+                   ]
+            )
         ]
-        (div [ css [ Css.displayFlex, Css.alignItems Css.flexStart ] ]
-            [ div [ css [ Css.flexGrow (Css.num 1) ] ]
-                [ div [ css [ Css.fontSize (Css.px 20), Css.fontWeight (Css.int 600) ] ]
+        [ -- the header of the address details, the selection in place of the
+          -- address
+          div [ css (SidePanelComponents.sidePanelAddressSidePanelAddressHeaderSidePanelAddressHeader_details.styles ++ [ Css.paddingRight (Css.px 16) ]) ]
+            [ div [ css SidePanelComponents.sidePanelAddressSidePanelAddressHeaderIconsFrame_details.styles ]
+                [ Icons.iconsSelectionTool {} ]
+            , div [ css [ Css.flexGrow (Css.num 1), Css.displayFlex, Css.flexDirection Css.column, Css.property "gap" "2px" ] ]
+                [ div [ css SidePanelComponents.sidePanelAddressSidePanelAddressHeaderBitcoinAddress_details.styles ]
                     [ text (Locale.interpolated vc.locale "{0} selected" [ String.fromInt (stats.addresses + stats.txs) ]) ]
-                , div [ css [ Css.fontSize (Css.px 12), Css.property "color" Colors.greyBlue500, Css.marginTop (Css.px 2) ] ]
+                , div [ css [ Css.fontSize (Css.px 14), Css.property "color" Colors.greyBlue500 ] ]
                     [ text summary ]
                 ]
             , span
                 [ testId "gs-selection-stats-close"
                 , title (Locale.string vc.locale "Clear selection")
-                , css [ Css.cursor Css.pointer, Css.displayFlex ]
+                , css [ Css.cursor Css.pointer, Css.displayFlex, Css.alignSelf Css.flexStart ]
                 , onClickWithStop UserClosedDetailsView
                 ]
                 [ Icons.iconsCloseBlack {} ]
             ]
-            :: (if stats.addresses > 0 then
-                    block (Locale.string vc.locale "Addresses")
-                        ([ subheading
-                            (Locale.string vc.locale "Counts only the transfers shown on the graph")
-                            (Locale.string vc.locale "On this graph")
-                            (if GraphFilter.isActive model.graphFilter then
-                                Just (Locale.string vc.locale "after filters")
+        , div [ css [ Css.padding3 Css.zero (Css.px 16) (Css.px 16), Css.width (Css.pct 100), Css.boxSizing Css.borderBox ] ]
+            ((if stats.addresses > 0 then
+                block (Locale.string vc.locale "Addresses")
+                    ([ subheading
+                        (Locale.string vc.locale "Counts only the transfers shown on the graph")
+                        (Locale.string vc.locale "On this graph")
+                        (if GraphFilter.isActive model.graphFilter then
+                            Just (Locale.string vc.locale "after filters")
 
-                             else
+                         else
+                            Nothing
+                        )
+                     , statRow (Locale.string vc.locale "Into the selection") (money stats.inflow) (Locale.string vc.locale "From addresses that are not selected")
+                     , statRow (Locale.string vc.locale "Out of the selection") (money stats.outflow) (Locale.string vc.locale "To addresses that are not selected")
+                     , statRow (Locale.string vc.locale "Within the selection") (money stats.between) (Locale.string vc.locale "Between the selected addresses")
+                     ]
+                        ++ (case stats.txsBetween of
+                                Just n ->
+                                    [ statRow (Locale.string vc.locale "Transactions between the two") (String.fromInt n) "" ]
+
+                                Nothing ->
+                                    []
+                           )
+                        ++ [ subheading
+                                (Locale.string vc.locale "Every transfer of these addresses, also those not on the graph")
+                                (Locale.string vc.locale "Full history")
                                 Nothing
-                            )
-                         , statRow (Locale.string vc.locale "Into the selection") (money stats.inflow) (Locale.string vc.locale "From addresses that are not selected")
-                         , statRow (Locale.string vc.locale "Out of the selection") (money stats.outflow) (Locale.string vc.locale "To addresses that are not selected")
-                         , statRow (Locale.string vc.locale "Within the selection") (money stats.between) (Locale.string vc.locale "Between the selected addresses")
-                         ]
-                            ++ (case stats.txsBetween of
-                                    Just n ->
-                                        [ statRow (Locale.string vc.locale "Transactions between the two") (String.fromInt n) "" ]
+                           , statRow (Locale.string vc.locale "Received") (money stats.received) ""
+                           , statRow (Locale.string vc.locale "Sent") (money stats.sent) ""
+                           , statRow (Locale.string vc.locale "Balance now") (money stats.balance) ""
+                           , statRow (Locale.string vc.locale "Active") (period stats.firstActivity stats.lastActivity) ""
+                           , listTab "gs-selection-list-addresses"
+                                (Locale.string vc.locale "Selected addresses")
+                                stats.addresses
+                                SelectedAddressesList
+                                (if isOpen SelectedAddressesList then
+                                    Just (listBox [ Locale.string vc.locale "Address", Locale.string vc.locale "Balance" ] addressItems)
 
-                                    Nothing ->
-                                        []
-                               )
-                            ++ [ subheading
-                                    (Locale.string vc.locale "Every transfer of these addresses, also those not on the graph")
-                                    (Locale.string vc.locale "Full history")
+                                 else
                                     Nothing
-                               , statRow (Locale.string vc.locale "Received") (money stats.received) ""
-                               , statRow (Locale.string vc.locale "Sent") (money stats.sent) ""
-                               , statRow (Locale.string vc.locale "Balance now") (money stats.balance) ""
-                               , statRow (Locale.string vc.locale "Active") (period stats.firstActivity stats.lastActivity) ""
-                               , listToggle "gs-selection-list-addresses" (Locale.string vc.locale "Selected addresses") stats.addresses (isOpen SelectedAddressesList) SelectedAddressesList
-                               ]
-                            ++ (if isOpen SelectedAddressesList then
-                                    [ listBox [ Locale.string vc.locale "Address", Locale.string vc.locale "Balance" ] addressItems ]
+                                )
+                           ]
+                    )
 
-                                else
-                                    []
-                               )
-                        )
+              else
+                []
+             )
+                ++ (if stats.txs > 0 then
+                        block (Locale.string vc.locale "Transactions")
+                            [ statRow (Locale.string vc.locale "Total value") (money stats.txValue) ""
+                            , statRow (Locale.string vc.locale "When") (period stats.txFirst stats.txLast) ""
+                            , listTab "gs-selection-list-txs"
+                                (Locale.string vc.locale "Selected transactions")
+                                stats.txs
+                                SelectedTxsList
+                                (if isOpen SelectedTxsList then
+                                    Just (listBox [ Locale.string vc.locale "Timestamp", Locale.string vc.locale "Tx hash", Locale.string vc.locale "Value" ] txItems)
 
-                else
-                    []
-               )
-            ++ (if stats.txs > 0 then
-                    block (Locale.string vc.locale "Transactions")
-                        ([ statRow (Locale.string vc.locale "Total value") (money stats.txValue) ""
-                         , statRow (Locale.string vc.locale "When") (period stats.txFirst stats.txLast) ""
-                         , listToggle "gs-selection-list-txs" (Locale.string vc.locale "Selected transactions") stats.txs (isOpen SelectedTxsList) SelectedTxsList
-                         ]
-                            ++ (if isOpen SelectedTxsList then
-                                    [ listBox [ Locale.string vc.locale "Timestamp", Locale.string vc.locale "Tx hash", Locale.string vc.locale "Value" ] txItems ]
+                                 else
+                                    Nothing
+                                )
+                            ]
 
-                                else
-                                    []
-                               )
-                        )
-
-                else
-                    []
-               )
-        )
+                    else
+                        []
+                   )
+            )
+        ]
 
 
 block : String -> List (Html Msg) -> List (Html Msg)
@@ -239,52 +249,21 @@ statRow label value tooltip =
         { root = { label = label, value = value } }
 
 
-listToggle : String -> String -> Int -> Bool -> SelectionList -> Html Msg
-listToggle tid label count open list =
-    button
-        [ testId tid
-        , attribute "aria-expanded"
-            (if open then
-                "true"
-
-             else
-                "false"
-            )
-        , onClickWithStop (UserToggledSelectionList list)
-        , css
-            [ Css.displayFlex
-            , Css.alignItems Css.center
-            , Css.property "gap" "6px"
-            , Css.width (Css.pct 100)
-            , Css.marginTop (Css.px 8)
-            , Css.padding2 (Css.px 6) (Css.px 4)
-            , Css.border Css.zero
-            , Css.borderRadius (Css.px 4)
-            , Css.property "background-color" "transparent"
-            , Css.property "color" Colors.greyBlue900
-            , Css.property "font" "inherit"
-            , Css.fontSize (Css.px 13)
-            , Css.fontWeight (Css.int 600)
-            , Css.cursor Css.pointer
-            , Css.hover [ Css.property "background-color" Colors.greyBlue50 ]
-            ]
-        ]
-        [ span
-            [ css
-                [ Css.displayFlex
-                , Css.property "transition" "transform 0.15s"
-                , Css.property "transform"
-                    (if open then
-                        "rotate(0deg)"
-
-                     else
-                        "rotate(-90deg)"
-                    )
-                ]
-            ]
-            [ Icons.iconsChevronDownThick {} ]
-        , span [ css [ Css.flexGrow (Css.num 1), Css.textAlign Css.left ] ] [ text label ]
-        , span [ css [ Css.property "color" Colors.greyBlue500, Css.fontWeight (Css.int 400) ] ] [ text (String.fromInt count) ]
+{-| A list of the selection as a section of the details panels (as the
+transactions of an address): a title row with the count, the list below it
+while open.
+-}
+listTab : String -> String -> Int -> SelectionList -> Maybe (Html Msg) -> Html Msg
+listTab tid label count list content =
+    div [ testId tid, css [ Css.marginTop (Css.px 8), Css.marginLeft (Css.px -16), Css.marginRight (Css.px -16) ] ]
+        [ dataTab
+            { title =
+                SidePanelComponents.sidePanelListHeaderTitleWithNumber
+                    { root = { label = label, number = String.fromInt count } }
+            , disabled = count == 0
+            , content = content |> Maybe.map (\c -> div [ css [ Css.padding2 Css.zero (Css.px 16) ] ] [ c ])
+            , onClick = UserToggledSelectionList list
+            }
         ]
 
 

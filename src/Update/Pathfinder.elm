@@ -6612,6 +6612,11 @@ multiSelect m sel keepOld =
 
         liftedNewSelection =
             case newSelection of
+                -- nothing in the box, or select all on an empty graph: no
+                -- selection rather than a panel saying "0 selected"
+                [] ->
+                    NoSelection
+
                 x :: [] ->
                     case x of
                         MSelectedAddress id ->

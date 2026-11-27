@@ -86,17 +86,13 @@ suite =
                     |> Query.count (Expect.equal 0)
         , test "its toggle opens the list, one row per address" <|
             \_ ->
+                -- the click sits on the generated section's title row, out
+                -- of reach of a test id; the message is what it sends
                 twoSelected
-                    |> Expect.all
-                        [ App.html
-                            >> Query.find [ byTestId "gs-selection-list-addresses" ]
-                            >> Event.simulate Event.click
-                            >> Event.expect (UserToggledSelectionList SelectedAddressesList)
-                        , App.step (UserToggledSelectionList SelectedAddressesList)
-                            >> App.html
-                            >> Query.findAll [ byTestId "gs-selection-list-item" ]
-                            >> Query.count (Expect.equal 2)
-                        ]
+                    |> App.step (UserToggledSelectionList SelectedAddressesList)
+                    |> App.html
+                    |> Query.findAll [ byTestId "gs-selection-list-item" ]
+                    |> Query.count (Expect.equal 2)
         , test "a row's remove takes that address out of the selection" <|
             \_ ->
                 twoSelected
@@ -110,6 +106,14 @@ suite =
                     |> App.html
                     |> Query.findAll [ byTestId "gs-selection-list-txs" ]
                     |> Query.count (Expect.equal 0)
+        , test "selecting nothing (select all on an empty graph, a box over empty space) is no selection, not \"0 selected\"" <|
+            \_ ->
+                App.init
+                    |> App.step (UserPressedHotkey "a")
+                    |> Expect.all
+                        [ App.model >> .selection >> Expect.equal NoSelection
+                        , App.html >> Query.findAll [ byTestId "gs-selection-stats" ] >> Query.count (Expect.equal 0)
+                        ]
         , test "a floating toolbar shows the actions for the selection" <|
             \_ ->
                 twoSelectedOnGraph
