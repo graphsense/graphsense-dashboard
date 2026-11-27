@@ -31,9 +31,10 @@ import Msg.Pathfinder exposing (Msg(..))
 import RecordSetter as Rs
 import Theme.Colors as Colors
 import Theme.Html.GraphFilters as GraphFilters
+import Theme.Html.Icons as Icons
 import Theme.Html.SidePanelComponents as SidePanelComponents
-import Time
 import Util.Css exposing (spread)
+import Util.Data as Data
 import Util.View exposing (onClickWithStop, testId, truncateLongIdentifierWithLengths)
 import View.Locale as Locale
 import View.Pathfinder.Details exposing (dataTab)
@@ -49,7 +50,7 @@ view vc model selection =
             Locale.fiat vc.locale vc.preferredFiatCurrency
 
         day =
-            (*) 1000 >> Time.millisToPosix >> Locale.timestampDateUniform vc.locale
+            Data.timestampToPosix >> Locale.timestampDateUniform vc.locale
 
         period first last =
             case ( first, last ) of
@@ -118,10 +119,24 @@ view vc model selection =
             stats.txRows
                 |> List.map
                     (\r ->
-                        GraphFilters.selectionTxRowWithAttributes
+                        -- the time as in the transaction tables: date over time,
+                        -- in the time zone the settings choose
+                        GraphFilters.selectionTxRowWithInstances
                             (GraphFilters.selectionTxRowAttributes |> Rs.s_root rowAttrs)
+                            (GraphFilters.selectionTxRowInstances
+                                |> Rs.s_date
+                                    (Just
+                                        (SidePanelComponents.sidePanelListTimeCell
+                                            { root =
+                                                { date = Locale.timestampDateUniform vc.locale (Data.timestampToPosix r.timestamp)
+                                                , time = Locale.timestampTimeUniform vc.locale vc.showTimeZoneOffset (Data.timestampToPosix r.timestamp)
+                                                }
+                                            }
+                                        )
+                                    )
+                            )
                             { root =
-                                { date = day r.timestamp
+                                { date = ""
                                 , hash = truncateLongIdentifierWithLengths 6 3 (Id.id r.id)
                                 , value = money r.value
                                 }
@@ -148,6 +163,7 @@ view vc model selection =
         )
         -- the lists open and close as the details panels' sections
         (GraphFilters.multiSelectionPanelInstances
+            |> Rs.s_selectionIcon (Just (Icons.iconsSelectionTool {}))
             |> Rs.s_addressesList
                 (Just
                     (listTab "gs-selection-list-addresses"
