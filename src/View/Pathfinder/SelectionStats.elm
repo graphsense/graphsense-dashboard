@@ -34,6 +34,7 @@ import Theme.Html.GraphFilters as GraphFilters
 import Theme.Html.Icons as Icons
 import Theme.Html.SidePanelComponents as SidePanelComponents
 import Time
+import Util.Css exposing (spread)
 import Util.View exposing (onClickWithStop, testId, truncateLongIdentifierWithLengths)
 import View.Locale as Locale
 import View.Pathfinder.Details exposing (dataTab)
@@ -115,9 +116,9 @@ view vc model selection =
                    ]
             )
         ]
-        [ -- the header of the address details, the selection in place of the
-          -- address
-          div [ css (SidePanelComponents.sidePanelAddressSidePanelAddressHeaderSidePanelAddressHeader_details.styles ++ [ Css.paddingRight (Css.px 16) ]) ]
+        ([ -- the header of the address details, the selection in place of the
+           -- address
+           div [ css (SidePanelComponents.sidePanelAddressSidePanelAddressHeaderSidePanelAddressHeader_details.styles ++ [ Css.paddingRight (Css.px 16) ]) ]
             [ div [ css SidePanelComponents.sidePanelAddressSidePanelAddressHeaderIconsFrame_details.styles ]
                 [ Icons.iconsSelectionTool {} ]
             , div [ css [ Css.flexGrow (Css.num 1), Css.displayFlex, Css.flexDirection Css.column, Css.property "gap" "2px" ] ]
@@ -134,7 +135,7 @@ view vc model selection =
                 ]
                 [ Icons.iconsCloseBlack {} ]
             ]
-        , div [ css [ Css.padding3 Css.zero (Css.px 16) (Css.px 16), Css.width (Css.pct 100), Css.boxSizing Css.borderBox ] ]
+         , div [ css [ Css.padding3 Css.zero (Css.px 16) (Css.px 16), Css.width (Css.pct 100), Css.boxSizing Css.borderBox ] ]
             ((if stats.addresses > 0 then
                 block (Locale.string vc.locale "Addresses")
                     ([ subheading
@@ -165,16 +166,6 @@ view vc model selection =
                            , statRow (Locale.string vc.locale "Sent") (money stats.sent) ""
                            , statRow (Locale.string vc.locale "Balance now") (money stats.balance) ""
                            , statRow (Locale.string vc.locale "Active") (period stats.firstActivity stats.lastActivity) ""
-                           , listTab "gs-selection-list-addresses"
-                                (Locale.string vc.locale "Selected addresses")
-                                stats.addresses
-                                SelectedAddressesList
-                                (if isOpen SelectedAddressesList then
-                                    Just (listBox [ Locale.string vc.locale "Address", Locale.string vc.locale "Balance" ] addressItems)
-
-                                 else
-                                    Nothing
-                                )
                            ]
                     )
 
@@ -185,23 +176,47 @@ view vc model selection =
                         block (Locale.string vc.locale "Transactions")
                             [ statRow (Locale.string vc.locale "Total value") (money stats.txValue) ""
                             , statRow (Locale.string vc.locale "When") (period stats.txFirst stats.txLast) ""
-                            , listTab "gs-selection-list-txs"
-                                (Locale.string vc.locale "Selected transactions")
-                                stats.txs
-                                SelectedTxsList
-                                (if isOpen SelectedTxsList then
-                                    Just (listBox [ Locale.string vc.locale "Timestamp", Locale.string vc.locale "Tx hash", Locale.string vc.locale "Value" ] txItems)
-
-                                 else
-                                    Nothing
-                                )
                             ]
 
                     else
                         []
                    )
             )
-        ]
+         ]
+            -- the lists at the bottom, as the transactions of an address
+            ++ (if stats.addresses > 0 then
+                    [ listTab "gs-selection-list-addresses"
+                        (Locale.string vc.locale "Selected addresses")
+                        stats.addresses
+                        SelectedAddressesList
+                        (if isOpen SelectedAddressesList then
+                            Just (listBox [ Locale.string vc.locale "Address", Locale.string vc.locale "Balance" ] addressItems)
+
+                         else
+                            Nothing
+                        )
+                    ]
+
+                else
+                    []
+               )
+            ++ (if stats.txs > 0 then
+                    [ listTab "gs-selection-list-txs"
+                        (Locale.string vc.locale "Selected transactions")
+                        stats.txs
+                        SelectedTxsList
+                        (if isOpen SelectedTxsList then
+                            Just (listBox [ Locale.string vc.locale "Timestamp", Locale.string vc.locale "Tx hash", Locale.string vc.locale "Value" ] txItems)
+
+                         else
+                            Nothing
+                        )
+                    ]
+
+                else
+                    []
+               )
+        )
 
 
 block : String -> List (Html Msg) -> List (Html Msg)
@@ -255,13 +270,16 @@ while open.
 -}
 listTab : String -> String -> Int -> SelectionList -> Maybe (Html Msg) -> Html Msg
 listTab tid label count list content =
-    div [ testId tid, css [ Css.marginTop (Css.px 8), Css.marginLeft (Css.px -16), Css.marginRight (Css.px -16) ] ]
+    div [ testId tid, css [ Css.width (Css.pct 100) ] ]
         [ dataTab
             { title =
-                SidePanelComponents.sidePanelListHeaderTitleWithNumber
+                SidePanelComponents.sidePanelListHeaderTitleWithNumberWithAttributes
+                    (SidePanelComponents.sidePanelListHeaderTitleWithNumberAttributes
+                        |> Rs.s_root [ spread ]
+                    )
                     { root = { label = label, number = String.fromInt count } }
             , disabled = count == 0
-            , content = content |> Maybe.map (\c -> div [ css [ Css.padding2 Css.zero (Css.px 16) ] ] [ c ])
+            , content = content |> Maybe.map (\c -> div [ css [ Css.padding3 Css.zero (Css.px 16) (Css.px 12) ] ] [ c ])
             , onClick = UserToggledSelectionList list
             }
         ]
