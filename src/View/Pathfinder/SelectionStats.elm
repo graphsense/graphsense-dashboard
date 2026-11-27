@@ -285,16 +285,22 @@ listTab tid label count list content =
         ]
 
 
+{-| The list with column headings styled as the transaction tables' of the
+details panels (generated list head cell).
+-}
 listBox : List String -> List (Html Msg) -> Html Msg
 listBox headings items =
+    let
+        headStyles =
+            SidePanelComponents.sidePanelListHeadCell_details.styles
+                ++ SidePanelComponents.sidePanelListHeadCellPlaceholder_details.styles
+    in
     div [ css [ Css.marginTop (Css.px 4), Css.fontSize (Css.px 12) ] ]
         (div
             [ css
                 [ Css.displayFlex
                 , Css.property "gap" "8px"
-                , Css.padding2 (Css.px 4) (Css.px 4)
-                , Css.property "color" Colors.greyBlue500
-                , Css.fontSize (Css.px 11)
+                , Css.paddingLeft (Css.px 4)
                 , Css.paddingRight (Css.px 34)
                 ]
             ]
@@ -302,14 +308,19 @@ listBox headings items =
                 (\i h ->
                     span
                         [ css
-                            (if i == List.length headings - 1 then
-                                [ Css.flexGrow (Css.num 1), Css.textAlign Css.right ]
+                            (headStyles
+                                ++ (if i == List.length headings - 1 then
+                                        [ Css.flexGrow (Css.num 1)
+                                        , Css.justifyContent Css.flexEnd |> Css.important
+                                        , Css.paddingRight Css.zero |> Css.important
+                                        ]
 
-                             else if i == 0 && List.length headings > 2 then
-                                [ Css.width (Css.px 92) ]
+                                    else if i == 0 && List.length headings > 2 then
+                                        [ Css.width (Css.px 92), Css.flexShrink Css.zero ]
 
-                             else
-                                [ Css.flexGrow (Css.num 1) ]
+                                    else
+                                        [ Css.flexGrow (Css.num 1) ]
+                                   )
                             )
                         ]
                         [ text h ]
