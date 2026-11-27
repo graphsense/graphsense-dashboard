@@ -14,7 +14,7 @@ import Model.Pathfinder.ConversionEdge exposing (ConversionEdge)
 import Model.Pathfinder.Deserialize exposing (Deserializing)
 import Model.Pathfinder.Id exposing (Id, TxsFilterId)
 import Model.Pathfinder.Network exposing (FindPosition)
-import Model.Pathfinder.Selection exposing (MultiSelectOptions, SelectionList)
+import Model.Pathfinder.Selection exposing (SelectionList)
 import Model.Pathfinder.Tx exposing (Tx)
 import Msg.Pathfinder.AddressDetails as AddressDetails
 import Msg.Pathfinder.ConversionDetails as ConversionDetails
@@ -76,7 +76,6 @@ type Msg
     | UserClickedRedo
     | UserClosedDetailsView
     | UserToggledSelectionList SelectionList
-    | UserClickedRemoveFromSelection MultiSelectOptions
     | UserPressedModKey
     | UserReleasedModKey
     | RuntimeModKeyHeld Int

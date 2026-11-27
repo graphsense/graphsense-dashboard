@@ -20,12 +20,12 @@ and lists are drawn here until the Figma panel has this layout.
 import Config.View as View
 import Css
 import Css.Pathfinder exposing (sidePanelCss)
-import Html.Styled exposing (Html, button, div, span, text)
+import Html.Styled exposing (Html, div, span, text)
 import Html.Styled.Attributes exposing (css, title)
 import Model.Pathfinder as Pathfinder
 import Model.Pathfinder.GraphFilter as GraphFilter
 import Model.Pathfinder.Id as Id
-import Model.Pathfinder.Selection exposing (MultiSelectOptions(..), SelectionList(..))
+import Model.Pathfinder.Selection exposing (MultiSelectOptions, SelectionList(..))
 import Model.Pathfinder.SelectionStats as SelectionStats
 import Msg.Pathfinder exposing (Msg(..))
 import RecordSetter as Rs
@@ -98,8 +98,7 @@ view vc model selection =
             stats.addressRows
                 |> List.map
                     (\r ->
-                        listItem vc
-                            (MSelectedAddress r.id)
+                        listItem
                             [ cell [ Css.flexGrow (Css.num 1) ] (truncateLongIdentifierWithLengths 8 4 (Id.id r.id))
                             , cell [ Css.textAlign Css.right, Css.fontWeight (Css.int 500) ] (r.balance |> Maybe.map money |> Maybe.withDefault "–")
                             ]
@@ -109,8 +108,7 @@ view vc model selection =
             stats.txRows
                 |> List.map
                     (\r ->
-                        listItem vc
-                            (MSelectedTx r.id)
+                        listItem
                             [ cell [ Css.width (Css.px 92) ] (day r.timestamp)
                             , cell [ Css.flexGrow (Css.num 1) ] (truncateLongIdentifierWithLengths 6 3 (Id.id r.id))
                             , cell [ Css.textAlign Css.right, Css.fontWeight (Css.int 500) ] (money r.value)
@@ -313,7 +311,7 @@ listBox headings items =
                 [ Css.displayFlex
                 , Css.property "gap" "8px"
                 , Css.paddingLeft (Css.px 4)
-                , Css.paddingRight (Css.px 34)
+                , Css.paddingRight (Css.px 4)
                 ]
             ]
             (List.indexedMap
@@ -343,8 +341,8 @@ listBox headings items =
         )
 
 
-listItem : View.Config -> MultiSelectOptions -> List (Html Msg) -> Html Msg
-listItem vc item cells =
+listItem : List (Html Msg) -> Html Msg
+listItem cells =
     div
         [ testId "gs-selection-list-item"
         , css
@@ -356,28 +354,7 @@ listItem vc item cells =
             , Css.hover [ Css.property "background-color" Colors.greyBlue20 ]
             ]
         ]
-        (cells
-            ++ [ button
-                    [ testId "gs-selection-list-remove"
-                    , title (Locale.string vc.locale "Remove from selection")
-                    , onClickWithStop (UserClickedRemoveFromSelection item)
-                    , css
-                        [ Css.width (Css.px 22)
-                        , Css.height (Css.px 22)
-                        , Css.flexShrink Css.zero
-                        , Css.border Css.zero
-                        , Css.borderRadius (Css.px 11)
-                        , Css.property "background-color" "transparent"
-                        , Css.property "color" Colors.greyBlue500
-                        , Css.fontSize (Css.px 16)
-                        , Css.lineHeight (Css.px 22)
-                        , Css.cursor Css.pointer
-                        , Css.hover [ Css.property "background-color" Colors.greyBlue50, Css.property "color" Colors.greyBlue900 ]
-                        ]
-                    ]
-                    [ text "−" ]
-               ]
-        )
+        cells
 
 
 cell : List Css.Style -> String -> Html Msg

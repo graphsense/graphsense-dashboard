@@ -1708,10 +1708,6 @@ updateByMsg uc msg model =
                             list :: model.openSelectionLists
                 }
 
-        UserClickedRemoveFromSelection item ->
-            -- as a Ctrl+click on the node
-            toggleMultiSelect model item |> n
-
         UserClosedDetailsView ->
             -- unmark the selected nodes too: resetting only `selection` left
             -- them drawn as selected, stuck (multi-selection toolbar's clear)

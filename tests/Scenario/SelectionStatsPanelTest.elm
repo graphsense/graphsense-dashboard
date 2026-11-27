@@ -93,13 +93,6 @@ suite =
                     |> App.html
                     |> Query.findAll [ byTestId "gs-selection-list-item" ]
                     |> Query.count (Expect.equal 2)
-        , test "a row's remove takes that address out of the selection" <|
-            \_ ->
-                twoSelected
-                    |> App.step (UserClickedRemoveFromSelection (MSelectedAddress (Id.init "eth" "0xa")))
-                    |> App.model
-                    |> .selection
-                    |> Expect.equal (SelectedAddress (Id.init "eth" "0xb"))
         , test "without selected transactions there is no transactions block" <|
             \_ ->
                 twoSelected
