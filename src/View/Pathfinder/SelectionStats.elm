@@ -122,7 +122,11 @@ view vc model selection =
                         -- the time as in the transaction tables: date over time,
                         -- in the time zone the settings choose
                         GraphFilters.selectionTxRowWithInstances
-                            (GraphFilters.selectionTxRowAttributes |> Rs.s_root rowAttrs)
+                            (GraphFilters.selectionTxRowAttributes
+                                |> Rs.s_root rowAttrs
+                                -- the time cell is two rows high; keep the hash centred
+                                |> Rs.s_hash [ css [ Css.alignItems Css.center |> Css.important, Css.alignSelf Css.center |> Css.important ] ]
+                            )
                             (GraphFilters.selectionTxRowInstances
                                 |> Rs.s_date
                                     (Just
