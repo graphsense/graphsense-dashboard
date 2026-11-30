@@ -1,4 +1,4 @@
-module Model.Pathfinder.SelectionStats exposing (Stats, compute)
+module Model.Pathfinder.SelectionStats exposing (Stats, TxRow, compute)
 
 {-| Statistics for a multi-selection on the Pathfinder graph (backlog B006).
 
@@ -12,6 +12,9 @@ counts as 0.
     selection from outside, out of it, and among the selected addresses.
   - `txsBetween`: for exactly two selected addresses, the transactions on the
     graph that involve both.
+  - `addressRows`, `txRows`: the selected addresses (balance) and
+    transactions (time, value; a UTXO tx by its total output), for the
+    panel's lists; `txValue`, `txFirst`, `txLast` sum them up.
 
 -}
 
@@ -22,7 +25,7 @@ import Model.Pathfinder.Address as Address
 import Model.Pathfinder.Id as Id exposing (Id)
 import Model.Pathfinder.Network exposing (Network)
 import Model.Pathfinder.Selection exposing (MultiSelectOptions(..))
-import Model.Pathfinder.Tx exposing (Tx, TxType(..))
+import Model.Pathfinder.Tx as Tx exposing (Tx, TxType(..))
 import RemoteData
 import Set exposing (Set)
 
@@ -41,6 +44,11 @@ type alias Stats =
     , outflow : Float
     , between : Float
     , txsBetween : Maybe Int
+    , addressRows : List { id : Id, balance : Maybe Float }
+    , txRows : List TxRow
+    , txValue : Float
+    , txFirst : Maybe Int
+    , txLast : Maybe Int
     }
 
 
@@ -86,6 +94,44 @@ compute fiatCode selection network =
             network.txs
                 |> Dict.values
                 |> List.foldl (addFlows fiat addressIds) { inflow = 0, outflow = 0, between = 0 }
+
+        txRows =
+            selection
+                |> List.filterMap
+                    (\o ->
+                        case o of
+                            MSelectedTx id ->
+                                Dict.get id network.txs
+                                    |> Maybe.map
+                                        (\tx ->
+                                            let
+                                                values =
+                                                    case tx.type_ of
+                                                        Account t ->
+                                                            t.value
+
+                                                        Utxo t ->
+                                                            t.raw.totalOutput
+                                            in
+                                            { id = id
+                                            , hash =
+                                                case tx.type_ of
+                                                    Account t ->
+                                                        t.raw.txHash
+
+                                                    Utxo t ->
+                                                        t.raw.txHash
+                                            , timestamp = Tx.getRawTimestamp tx
+                                            , asset = Tx.getRawTx tx |> Tx.getAssetFromRawTx
+                                            , values = values
+                                            , value = fiat values
+                                            }
+                                        )
+
+                            MSelectedAddress _ ->
+                                Nothing
+                    )
+                |> List.sortBy (.timestamp >> negate)
     in
     { addresses = Set.size addressIds
     , txs = txCount
@@ -110,6 +156,40 @@ compute fiatCode selection network =
 
             _ ->
                 Nothing
+    , addressRows =
+        selection
+            |> List.filterMap
+                (\o ->
+                    case o of
+                        MSelectedAddress id ->
+                            Just
+                                { id = id
+                                , balance =
+                                    Dict.get id network.addresses
+                                        |> Maybe.andThen (.data >> RemoteData.toMaybe)
+                                        |> Maybe.map (\d -> allAssets d.balance d.tokenBalances)
+                                }
+
+                        MSelectedTx _ ->
+                            Nothing
+                )
+    , txRows = txRows
+    , txValue = txRows |> List.map .value |> List.sum
+    , txFirst = txRows |> List.map .timestamp |> List.minimum
+    , txLast = txRows |> List.map .timestamp |> List.maximum
+    }
+
+
+{-| A selected transaction for the panel's list: its hash, time, the value in
+its own asset (a UTXO tx by its total output) and that value in fiat.
+-}
+type alias TxRow =
+    { id : Id
+    , hash : String
+    , timestamp : Int
+    , asset : String
+    , values : Api.Data.Values
+    , value : Float
     }
 
 

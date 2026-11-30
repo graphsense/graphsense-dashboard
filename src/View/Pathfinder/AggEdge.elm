@@ -29,6 +29,7 @@ import Util.Tooltip
 import Util.TooltipType as TooltipType exposing (TooltipType)
 import Util.View exposing (onClickWithStop, pointer)
 import View.Locale as Locale
+import View.Pathfinder.Halo as Halo
 import View.Pathfinder.Tx.Utils exposing (Pos, toPosition)
 
 
@@ -493,34 +494,36 @@ edge vc offset ed aAddress bAddress hl =
             |> UserMovesMouseOverAggEdge
             |> onMouseOver
         ]
-        [ path
-            [ Svg.d pat
-            , css Theme.aggregatedLinkHighlightLine_details.styles
-            , css
-                [ Css.property "stroke-width" <| String.fromFloat Theme.aggregatedLinkHighlightLine_details.strokeWidth
-                , Css.property "stroke" <|
-                    if hl then
-                        Colors.pathAggregatedHighlight
+        ((if hl then
+            -- the selection halo, as on nodes (design review 2026-11-27)
+            Halo.edge (Theme.aggregatedLinkHighlightLine_details.strokeWidth + 3) (Svg.d pat)
 
-                    else
-                        "transparent"
-                , Css.property "fill" "none" |> Css.important
-                , Css.property "stroke-linecap" "square"
+          else
+            -- the same width, invisible: what the pointer hovers
+            [ path
+                [ Svg.d pat
+                , css
+                    [ Css.property "stroke-width" <| String.fromFloat Theme.aggregatedLinkHighlightLine_details.strokeWidth
+                    , Css.property "stroke" "transparent"
+                    , Css.property "fill" "none" |> Css.important
+                    ]
                 ]
+                []
             ]
-            []
-        , path
-            [ Svg.d pat
-            , css Theme.aggregatedLinkMainLine_details.styles
-            , css
-                [ Css.property "stroke-width" <| String.fromFloat Theme.aggregatedLinkMainLine_details.strokeWidth
-                , Css.property "stroke" Colors.pathAggregated
-                , Css.property "fill" "none" |> Css.important
-                , Css.property "stroke-linecap" "square"
-                ]
-            ]
-            []
-        ]
+         )
+            ++ [ path
+                    [ Svg.d pat
+                    , css Theme.aggregatedLinkMainLine_details.styles
+                    , css
+                        [ Css.property "stroke-width" <| String.fromFloat Theme.aggregatedLinkMainLine_details.strokeWidth
+                        , Css.property "stroke" Colors.pathAggregated
+                        , Css.property "fill" "none" |> Css.important
+                        , Css.property "stroke-linecap" "square"
+                        ]
+                    ]
+                    []
+               ]
+        )
         |> List.singleton
         |> g (tooltipEventHandlers vc id ed)
 

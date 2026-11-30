@@ -1701,6 +1701,17 @@ updateByMsg uc msg model =
                         |> Tuple.mapFirst (\s -> s_search s model)
                         |> Tuple.mapSecond (List.map Pathfinder.SearchEffect)
 
+        UserToggledSelectionList list ->
+            n
+                { model
+                    | openSelectionLists =
+                        if List.member list model.openSelectionLists then
+                            List.filter ((/=) list) model.openSelectionLists
+
+                        else
+                            list :: model.openSelectionLists
+                }
+
         UserClosedDetailsView ->
             -- unmark the selected nodes too: resetting only `selection` left
             -- them drawn as selected, stuck (multi-selection toolbar's clear)
@@ -6609,6 +6620,11 @@ multiSelect m sel keepOld =
 
         liftedNewSelection =
             case newSelection of
+                -- nothing in the box, or select all on an empty graph: no
+                -- selection rather than a panel saying "0 selected"
+                [] ->
+                    NoSelection
+
                 x :: [] ->
                     case x of
                         MSelectedAddress id ->

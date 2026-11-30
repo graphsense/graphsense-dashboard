@@ -70,6 +70,9 @@ shallPushHistory msg _ =
         UserClosedDetailsView ->
             False
 
+        UserToggledSelectionList _ ->
+            False
+
         UserPressedModKey ->
             False
 

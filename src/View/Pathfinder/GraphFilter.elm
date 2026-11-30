@@ -439,7 +439,7 @@ bar.
 -}
 maxBars : Int
 maxBars =
-    60
+    120
 
 
 timeSection : View.Config -> Pathfinder.Model -> Html Msg
@@ -498,13 +498,13 @@ timeSection vc model =
                             text ""
 
                         OneDay ->
-                            dateField "gs-filter-day" bounds (dateValue (Maybe.map .from f.period)) GraphFilterMsg.UserChangedDay
+                            dateField vc "gs-filter-day" bounds (dateValue (Maybe.map .from f.period)) GraphFilterMsg.UserChangedDay
 
                         DateRange ->
                             div [ css [ Css.displayFlex, Css.alignItems Css.center, Css.property "gap" "8px" ] ]
-                                [ dateField "gs-filter-from" bounds (dateValue (Maybe.map .from f.period)) GraphFilterMsg.UserChangedFrom
+                                [ dateField vc "gs-filter-from" bounds (dateValue (Maybe.map .from f.period)) GraphFilterMsg.UserChangedFrom
                                 , span [ css [ Css.property "color" Colors.greyBlue500 ] ] [ Locale.text vc.locale "to" ]
-                                , dateField "gs-filter-until" bounds (dateValue (Maybe.map .until f.period)) GraphFilterMsg.UserChangedUntil
+                                , dateField vc "gs-filter-until" bounds (dateValue (Maybe.map .until f.period)) GraphFilterMsg.UserChangedUntil
                                 ]
                     ]
         ]
@@ -519,8 +519,11 @@ periodLabel vc mode { from, until } =
         Locale.timestampDateUniform vc.locale from ++ " – " ++ Locale.timestampDateUniform vc.locale until
 
 
-dateField : String -> List (Html.Attribute Msg) -> String -> (String -> GraphFilterMsg.Msg) -> Html Msg
-dateField tid bounds value toMsg =
+{-| A native date input. The browser draws its picker; `color-scheme` makes it
+follow the app's light or dark mode rather than the system's.
+-}
+dateField : View.Config -> String -> List (Html.Attribute Msg) -> String -> (String -> GraphFilterMsg.Msg) -> Html Msg
+dateField vc tid bounds value toMsg =
     input
         ([ HA.type_ "date"
          , testId tid
@@ -535,6 +538,18 @@ dateField tid bounds value toMsg =
             , Css.border3 (Css.px 1) Css.solid Css.transparent
             , Css.property "border-color" Colors.greyBlue200
             , Css.property "color" Colors.greyBlue900
+            , Css.property "background-color" Colors.white
+            , Css.property "color-scheme"
+                (if vc.lightmode then
+                    "light"
+
+                 else
+                    "dark"
+                )
+
+            -- the picker's background is the browser's; only its accent
+            -- (chosen day, highlights) can take the app's blue
+            , Css.property "accent-color" Colors.blue500
             , Css.boxSizing Css.borderBox
             , Css.fontSize (Css.px 12)
             ]
@@ -544,51 +559,49 @@ dateField tid bounds value toMsg =
         []
 
 
-{-| Where the strip leaves out a long stretch without transfers (see
-`GraphFilter.activity`): a white cut through the strip, labelled with how long
-the stretch is; the dates are in its tooltip.
+{-| A folded quiet stretch of the activity strip (see `GraphFilter.activity`),
+as in the design prototype (v3): a hatched band that grows with the stretch
+(log scale, 12 to 40 px); its length and dates are in the tooltip, the dates
+at its edges under the strip.
 -}
-gapMarker : View.Config -> Bucket -> List (Html Msg)
-gapMarker vc bucket =
-    case bucket.gapBefore of
-        Just days ->
-            let
-                length =
-                    Locale.durationToStringWithPrecision vc.locale 1 (days * dayMillis)
+foldBand : View.Config -> Int -> Bucket -> Html Msg
+foldBand vc days after =
+    let
+        until =
+            Time.posixToMillis after.period.from - 1
 
-                until =
-                    Time.posixToMillis bucket.period.from - 1
-
-                from =
-                    until + 1 - days * dayMillis
-            in
-            [ GraphFilters.activityStripGapWithAttributes
-                (GraphFilters.activityStripGapAttributes
-                    |> Rs.s_root
-                        [ testId "gs-filter-strip-gap"
-                        , HA.title
-                            (Locale.interpolated vc.locale
-                                "No transfers for {0} ({1} – {2}); left out of the strip"
-                                [ length
-                                , Locale.timestampDateUniform vc.locale (Time.millisToPosix from)
-                                , Locale.timestampDateUniform vc.locale (Time.millisToPosix until)
-                                ]
-                            )
-                        , css
-                            [ Css.property "flex" "0 0 auto"
-                            , Css.margin2 Css.zero (Css.px 2)
-
-                            -- dashed as in Figma: codegen does not carry
-                            -- the dash pattern and writes solid
-                            , Css.borderStyle Css.dashed |> Css.important
-                            ]
-                        ]
+        from =
+            until + 1 - days * dayMillis
+    in
+    div
+        [ testId "gs-filter-strip-gap"
+        , HA.title
+            (Locale.interpolated vc.locale
+                "No transfers for {0} ({1} – {2})"
+                [ Locale.durationToStringWithPrecision vc.locale 1 (days * dayMillis)
+                , Locale.timestampDateUniform vc.locale (Time.millisToPosix from)
+                , Locale.timestampDateUniform vc.locale (Time.millisToPosix until)
+                ]
+            )
+        , css
+            [ Css.property "flex" ("0 0 " ++ String.fromFloat (foldWidth days) ++ "px")
+            , Css.margin2 (Css.px 1) (Css.px 1.5)
+            , Css.borderRadius (Css.px 2)
+            , Css.property "background"
+                ("repeating-linear-gradient(45deg, "
+                    ++ Colors.greyBlue200
+                    ++ " 0 1.5px, "
+                    ++ Colors.greyBlue50
+                    ++ " 1.5px 3.5px)"
                 )
-                { root = { length = length } }
             ]
+        ]
+        []
 
-        Nothing ->
-            []
+
+foldWidth : Int -> Float
+foldWidth days =
+    4 + 10 * logBase 10 (toFloat (max 1 days)) |> round |> toFloat |> clamp 12 40
 
 
 dayMillis : Int
@@ -661,9 +674,43 @@ activityStrip vc period buckets =
                   else
                     text ""
                 ]
+
+        -- the bars between folds
+        runs =
+            buckets
+                |> List.foldr
+                    (\b acc ->
+                        case acc of
+                            run :: rest ->
+                                if run |> List.head |> Maybe.andThen .gapBefore |> (/=) Nothing then
+                                    [ b ] :: acc
+
+                                else
+                                    (b :: run) :: rest
+
+                            [] ->
+                                [ [ b ] ]
+                    )
+                    []
+
+        -- long spans by month, as the day would not fit
+        long =
+            case ( List.head buckets, List.reverse buckets |> List.head ) of
+                ( Just f, Just l ) ->
+                    Time.posixToMillis l.period.until - Time.posixToMillis f.period.from > 300 * dayMillis
+
+                _ ->
+                    False
+
+        dateLabel =
+            if long then
+                Locale.timestampWithFormat "MMM yyyy" vc.locale
+
+            else
+                Locale.timestampDateUniform vc.locale
     in
     case ( List.head buckets, List.reverse buckets |> List.head ) of
-        ( Just first, Just last ) ->
+        ( Just _, Just _ ) ->
             div []
                 [ div
                     [ testId "gs-filter-strip"
@@ -677,18 +724,61 @@ activityStrip vc period buckets =
                         , Css.property "user-select" "none"
                         ]
                     ]
-                    (List.concatMap (\b -> gapMarker vc b ++ [ bar b ]) buckets)
-                , div [ css [ Css.displayFlex, Css.justifyContent Css.spaceBetween, Css.marginTop (Css.px 4), Css.fontSize (Css.px 11), Css.property "color" Colors.greyBlue500 ] ]
-                    [ span [] [ text (Locale.timestampDateUniform vc.locale first.period.from) ]
-                    , span [] [ Locale.text vc.locale "click a day, drag a period" ]
-                    , span [] [ text (Locale.timestampDateUniform vc.locale last.period.from) ]
-                    ]
-                , if List.any (.gapBefore >> (/=) Nothing) buckets then
-                    div [ css [ Css.marginTop (Css.px 2), Css.fontSize (Css.px 11), Css.property "color" Colors.greyBlue500 ] ]
-                        [ Locale.text vc.locale "Long stretches without transfers are cut out of the strip; the dashed gaps say how long." ]
+                    (runs
+                        |> List.concatMap
+                            (\run ->
+                                case run of
+                                    b :: _ ->
+                                        (b.gapBefore |> Maybe.map (\days -> [ foldBand vc days b ]) |> Maybe.withDefault [])
+                                            ++ List.map bar run
 
-                  else
-                    text ""
+                                    [] ->
+                                        []
+                            )
+                    )
+
+                -- the dates under the strip, mirroring its runs: first and
+                -- last date of each, so they sit at the strip's ends and at
+                -- the edges of the folds
+                , div [ css [ Css.displayFlex, Css.padding2 Css.zero (Css.px 4), Css.marginTop (Css.px 3), Css.fontSize (Css.px 10), Css.property "color" Colors.greyBlue500 ] ]
+                    (runs
+                        |> List.concatMap
+                            (\run ->
+                                case ( run, List.reverse run ) of
+                                    ( b :: _, l :: _ ) ->
+                                        (b.gapBefore |> Maybe.map (\days -> [ span [ css [ Css.property "flex" ("0 0 " ++ String.fromFloat (foldWidth days + 3) ++ "px") ] ] [] ]) |> Maybe.withDefault [])
+                                            ++ [ div
+                                                    [ css
+                                                        [ Css.property "flex" (String.fromInt (List.length run) ++ " 1 0")
+                                                        , Css.displayFlex
+
+                                                        -- a lone bar is centred in its cell, so is its date
+                                                        , if List.length run == 1 then
+                                                            Css.justifyContent Css.center
+
+                                                          else
+                                                            Css.justifyContent Css.spaceBetween
+                                                        , Css.property "gap" "4px"
+                                                        , Css.whiteSpace Css.noWrap
+                                                        , Css.minWidth Css.zero
+                                                        ]
+                                                    ]
+                                                    (if b == l then
+                                                        [ span [] [ text (dateLabel b.period.from) ] ]
+
+                                                     else
+                                                        [ span [] [ text (dateLabel b.period.from) ]
+                                                        , span [] [ text (dateLabel l.period.from) ]
+                                                        ]
+                                                    )
+                                               ]
+
+                                    _ ->
+                                        []
+                            )
+                    )
+                , div [ css [ Css.marginTop (Css.px 2), Css.fontSize (Css.px 11), Css.property "color" Colors.greyBlue500, Css.textAlign Css.center ] ]
+                    [ Locale.text vc.locale "click a day, drag a period" ]
                 ]
 
         _ ->

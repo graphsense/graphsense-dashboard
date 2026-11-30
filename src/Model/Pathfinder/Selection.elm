@@ -1,4 +1,4 @@
-module Model.Pathfinder.Selection exposing (MultiSelectOptions(..), Selection(..), toMultiSelect)
+module Model.Pathfinder.Selection exposing (MultiSelectOptions(..), Selection(..), SelectionList(..), toMultiSelect)
 
 import Model.Pathfinder.Id exposing (Id)
 
@@ -41,3 +41,10 @@ toMultiSelect selection =
 
         _ ->
             []
+
+
+{-| The collapsible lists of the multi-selection panel.
+-}
+type SelectionList
+    = SelectedAddressesList
+    | SelectedTxsList

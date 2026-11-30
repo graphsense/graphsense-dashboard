@@ -28,7 +28,7 @@ import Model.Pathfinder.Network exposing (Network, NetworkConditions)
 import Model.Pathfinder.Overview as Overview
 import Model.Pathfinder.RelationDetails as RelationDetails
 import Model.Pathfinder.SearchBox as SearchBox
-import Model.Pathfinder.Selection exposing (MultiSelectOptions(..), Selection(..))
+import Model.Pathfinder.Selection exposing (MultiSelectOptions(..), Selection(..), SelectionList)
 import Model.Pathfinder.Tools exposing (PointerTool(..), ToolbarHovercardModel)
 import Model.Pathfinder.Tx as Tx exposing (Tx)
 import Model.Pathfinder.TxDetails as TxDetails
@@ -103,6 +103,7 @@ type alias Model =
     , modPressed : Bool
     , modKeyPressCount : Int -- see RuntimeModKeyHeld
     , showShortcutHints : Bool
+    , openSelectionLists : List SelectionList -- multi-selection panel lists shown
     , showModSelecting : Bool -- see shownPointerTool
     , isDirty : Bool
     , helpDropdownOpen : Bool

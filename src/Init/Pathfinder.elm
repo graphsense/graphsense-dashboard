@@ -80,6 +80,7 @@ init us =
       , modPressed = False
       , modKeyPressCount = 0
       , showShortcutHints = False
+      , openSelectionLists = []
       , showModSelecting = False
       , isDirty = False
       , helpDropdownOpen = False

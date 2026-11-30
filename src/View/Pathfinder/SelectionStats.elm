@@ -1,26 +1,42 @@
 module View.Pathfinder.SelectionStats exposing (view)
 
-{-| The side panel for a multi-selection (backlog B006): what the selected
-addresses hold and moved, and how money flows between them on the graph.
+{-| The side panel for a multi-selection (backlog B006), laid out as in the
+design prototype (v3): one block per kind of item, each with its numbers and
+a list that opens below them.
 
-Drawn here (frame, headings, rows) until the panel has a Figma component of
-its own: the generated side-panel rows assume the address panel's layout.
+  - Addresses: what moved on this graph into, out of and within the
+    selection, then the full history of the selected addresses (received,
+    sent, balance, active period), and the list of addresses with their
+    balance.
+  - Transactions: total value and period of the selected transactions, and
+    their list.
+
+Each list item can be taken out of the selection, as a Ctrl+click on its node
+would. The rows are the generated "Selection stats row"; the blocks, headings
+and lists are drawn here until the Figma panel has this layout.
 
 -}
 
 import Config.View as View
 import Css
-import Html.Styled exposing (Html)
+import Css.Pathfinder exposing (sidePanelCss)
+import Html.Styled exposing (Html, div, text)
 import Html.Styled.Attributes exposing (css, title)
 import Model.Pathfinder as Pathfinder
-import Model.Pathfinder.Selection exposing (MultiSelectOptions)
+import Model.Pathfinder.GraphFilter as GraphFilter
+import Model.Pathfinder.Selection exposing (MultiSelectOptions, SelectionList(..))
 import Model.Pathfinder.SelectionStats as SelectionStats
 import Msg.Pathfinder exposing (Msg(..))
 import RecordSetter as Rs
 import Theme.Html.GraphFilters as GraphFilters
-import Time
+import Theme.Html.Icons as Icons
+import Theme.Html.SidePanelComponents as SidePanelComponents
+import Util.Css exposing (spread)
+import Util.Data as Data
 import Util.View exposing (onClickWithStop, testId)
 import View.Locale as Locale
+import View.Pathfinder.Details exposing (dataTab)
+import View.Pathfinder.Table.SelectionTables as SelectionTables
 
 
 view : View.Config -> Pathfinder.Model -> List MultiSelectOptions -> Html Msg
@@ -32,43 +48,154 @@ view vc model selection =
         money =
             Locale.fiat vc.locale vc.preferredFiatCurrency
 
-        date =
-            Maybe.map ((*) 1000 >> Time.millisToPosix >> Locale.timestampDateUniform vc.locale)
-                >> Maybe.withDefault "–"
+        day =
+            Data.timestampToPosix >> Locale.timestampDateUniform vc.locale
+
+        period first last =
+            case ( first, last ) of
+                ( Just f, Just l ) ->
+                    if day f == day l then
+                        day f
+
+                    else
+                        day f ++ " – " ++ day l
+
+                _ ->
+                    "–"
+
+        count n one many =
+            if n == 1 then
+                one
+
+            else
+                many
+
+        summary =
+            List.filterMap identity
+                [ if stats.addresses > 0 then
+                    Just (count stats.addresses (Locale.string vc.locale "1 address") (Locale.interpolated vc.locale "{0} addresses" [ String.fromInt stats.addresses ]))
+
+                  else
+                    Nothing
+                , if stats.txs > 0 then
+                    Just (count stats.txs (Locale.string vc.locale "1 transaction") (Locale.interpolated vc.locale "{0} transactions" [ String.fromInt stats.txs ]))
+
+                  else
+                    Nothing
+                , if stats.clusters > 0 then
+                    Just (count stats.clusters (Locale.string vc.locale "1 cluster") (Locale.interpolated vc.locale "{0} clusters" [ String.fromInt stats.clusters ]))
+
+                  else
+                    Nothing
+                ]
+                |> String.join " · "
+
+        isOpen list =
+            List.member list model.openSelectionLists
 
         row label value =
             { label = label, value = value }
     in
-    GraphFilters.multiSelectionPanelWithAttributes
+    GraphFilters.multiSelectionPanelWithInstances
         (GraphFilters.multiSelectionPanelAttributes
-            |> Rs.s_root [ testId "gs-selection-stats", css [ Css.marginRight (Css.px 16) ] ]
+            |> Rs.s_root
+                [ testId "gs-selection-stats"
+                , css (sidePanelCss ++ [ Css.marginRight (Css.px 16) ])
+                ]
             |> Rs.s_close
                 [ testId "gs-selection-stats-close"
-                , title (Locale.string vc.locale "Close")
+                , title (Locale.string vc.locale "Clear selection")
                 , css [ Css.cursor Css.pointer ]
                 , onClickWithStop UserClosedDetailsView
                 ]
+            |> Rs.s_onThisGraph [ title (Locale.string vc.locale "Counts only the transfers shown on the graph") ]
+            |> Rs.s_fullHistory [ title (Locale.string vc.locale "Every transfer of these addresses, also those not on the graph") ]
+            |> Rs.s_into [ title (Locale.string vc.locale "From addresses that are not selected") ]
+            |> Rs.s_outOf [ title (Locale.string vc.locale "To addresses that are not selected") ]
+            |> Rs.s_within [ title (Locale.string vc.locale "Between the selected addresses") ]
         )
+        -- the lists open and close as the details panels' sections
+        (GraphFilters.multiSelectionPanelInstances
+            |> Rs.s_selectionIcon (Just (Icons.iconsSelectionTool {}))
+            |> Rs.s_addressesList
+                (Just
+                    (listTab "gs-selection-list-addresses"
+                        (Locale.string vc.locale "Selected addresses")
+                        stats.addresses
+                        SelectedAddressesList
+                        (if isOpen SelectedAddressesList then
+                            Just (SelectionTables.addresses vc stats.addressRows)
+
+                         else
+                            Nothing
+                        )
+                    )
+                )
+            |> Rs.s_transactionsList
+                (Just
+                    (listTab "gs-selection-list-txs"
+                        (Locale.string vc.locale "Selected transactions")
+                        stats.txs
+                        SelectedTxsList
+                        (if isOpen SelectedTxsList then
+                            Just (SelectionTables.transactions vc stats.txRows)
+
+                         else
+                            Nothing
+                        )
+                    )
+                )
+        )
+        { addressesList = [], transactionsList = [] }
         { root =
             { title = Locale.interpolated vc.locale "{0} selected" [ String.fromInt (stats.addresses + stats.txs) ]
-            , summary =
-                Locale.interpolated vc.locale
-                    "{0} addresses · {1} transactions · {2} clusters"
-                    [ String.fromInt stats.addresses, String.fromInt stats.txs, String.fromInt stats.clusters ]
-            , graphHeading = Locale.string vc.locale "On this graph"
-            , allTimeHeading = Locale.string vc.locale "Selected addresses, all time"
-            , footnote = Locale.string vc.locale "Flows count only the transactions on the graph."
+            , summary = summary
+            , addressesVisible = stats.addresses > 0
+            , addressesTitle = Locale.string vc.locale "Addresses"
+            , onThisGraph = Locale.string vc.locale "On this graph"
+            , afterFilters = Locale.string vc.locale "after filters"
+            , afterFiltersVisible = GraphFilter.isActive model.graphFilter
             , txsBetweenVisible = stats.txsBetween /= Nothing
+            , fullHistory = Locale.string vc.locale "Full history"
+            , addressesListVisible = stats.addresses > 0
+            , transactionsVisible = stats.txs > 0
+            , transactionsTitle = Locale.string vc.locale "Transactions"
+            , transactionsListVisible = stats.txs > 0
             }
-        , inflow = row (Locale.string vc.locale "Inflow from outside") (money stats.inflow)
-        , outflow = row (Locale.string vc.locale "Outflow to outside") (money stats.outflow)
-        , between = row (Locale.string vc.locale "Between selected") (money stats.between)
+        , into = row (Locale.string vc.locale "Into the selection") (money stats.inflow)
+        , outOf = row (Locale.string vc.locale "Out of the selection") (money stats.outflow)
+        , within = row (Locale.string vc.locale "Within the selection") (money stats.between)
         , txsBetween =
             row (Locale.string vc.locale "Transactions between the two")
                 (stats.txsBetween |> Maybe.map String.fromInt |> Maybe.withDefault "")
-        , received = row (Locale.string vc.locale "Total received") (money stats.received)
-        , sent = row (Locale.string vc.locale "Total sent") (money stats.sent)
-        , balance = row (Locale.string vc.locale "Balance") (money stats.balance)
-        , firstUsage = row (Locale.string vc.locale "First usage") (date stats.firstActivity)
-        , lastUsage = row (Locale.string vc.locale "Last usage") (date stats.lastActivity)
+        , received = row (Locale.string vc.locale "Received") (money stats.received)
+        , sent = row (Locale.string vc.locale "Sent") (money stats.sent)
+        , balanceNow = row (Locale.string vc.locale "Balance now") (money stats.balance)
+        , active = row (Locale.string vc.locale "Active") (period stats.firstActivity stats.lastActivity)
+        , totalValue = row (Locale.string vc.locale "Total value") (money stats.txValue)
+        , when = row (Locale.string vc.locale "When") (period stats.txFirst stats.txLast)
+        , addressesList = { titleInstance = text "" }
+        , transactionsList = { titleInstance = text "" }
         }
+
+
+{-| A list of the selection as a section of the details panels (as the
+transactions of an address): a title row with the count, the list below it
+while open.
+-}
+listTab : String -> String -> Int -> SelectionList -> Maybe (Html Msg) -> Html Msg
+listTab tid label count list content =
+    div [ testId tid, css [ Css.width (Css.pct 100) ] ]
+        [ dataTab
+            { title =
+                SidePanelComponents.sidePanelListHeaderTitleWithNumberWithAttributes
+                    (SidePanelComponents.sidePanelListHeaderTitleWithNumberAttributes
+                        |> Rs.s_root [ spread ]
+                    )
+                    { root = { label = label, number = String.fromInt count } }
+            , disabled = count == 0
+            , content =
+                content |> Maybe.map (\c -> div [ css [ Css.width (Css.pct 100), Css.paddingBottom (Css.px 8) ] ] [ c ])
+            , onClick = UserToggledSelectionList list
+            }
+        ]

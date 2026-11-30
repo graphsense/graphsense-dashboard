@@ -5,7 +5,7 @@ import Expect
 import Html.Attributes
 import Init.Pathfinder.Address as Address
 import Init.Pathfinder.Id as Id
-import Model.Pathfinder.Selection exposing (MultiSelectOptions(..), Selection(..))
+import Model.Pathfinder.Selection exposing (MultiSelectOptions(..), Selection(..), SelectionList(..))
 import Msg.Pathfinder exposing (Msg(..))
 import RecordSetter exposing (s_selection)
 import Support.App as App exposing (App)
@@ -78,6 +78,37 @@ suite =
                     |> Query.find [ byTestId "gs-selection-toolbar-clear" ]
                     |> Event.simulate Event.click
                     |> Event.expect UserClosedDetailsView
+        , test "the list of selected addresses is closed at first" <|
+            \_ ->
+                twoSelected
+                    |> App.html
+                    |> Query.findAll [ Selector.tag "tbody" ]
+                    |> Query.count (Expect.equal 0)
+        , test "its toggle opens the list, one row per address" <|
+            \_ ->
+                -- the click sits on the generated section's title row, out
+                -- of reach of a test id; the message is what it sends
+                twoSelected
+                    |> App.step (UserToggledSelectionList SelectedAddressesList)
+                    |> App.html
+                    |> Query.find [ byTestId "gs-selection-list-addresses" ]
+                    |> Query.find [ Selector.tag "tbody" ]
+                    |> Query.findAll [ Selector.tag "tr" ]
+                    |> Query.count (Expect.equal 2)
+        , test "without selected transactions there is no transactions block" <|
+            \_ ->
+                twoSelected
+                    |> App.html
+                    |> Query.findAll [ byTestId "gs-selection-list-txs" ]
+                    |> Query.count (Expect.equal 0)
+        , test "selecting nothing (select all on an empty graph, a box over empty space) is no selection, not \"0 selected\"" <|
+            \_ ->
+                App.init
+                    |> App.step (UserPressedHotkey "a")
+                    |> Expect.all
+                        [ App.model >> .selection >> Expect.equal NoSelection
+                        , App.html >> Query.findAll [ byTestId "gs-selection-stats" ] >> Query.count (Expect.equal 0)
+                        ]
         , test "a floating toolbar shows the actions for the selection" <|
             \_ ->
                 twoSelectedOnGraph
