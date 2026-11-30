@@ -38,6 +38,7 @@ import Util.Data as Data
 import Util.View exposing (onClickWithStop, testId, truncateLongIdentifierWithLengths)
 import View.Locale as Locale
 import View.Pathfinder.Details exposing (dataTab)
+import View.Pathfinder.Table.SelectionTxTable as SelectionTxTable
 
 
 view : View.Config -> Pathfinder.Model -> List MultiSelectOptions -> Html Msg
@@ -114,38 +115,6 @@ view vc model selection =
                                 }
                             }
                     )
-
-        txItems =
-            stats.txRows
-                |> List.map
-                    (\r ->
-                        -- the time as in the transaction tables: date over time,
-                        -- in the time zone the settings choose
-                        GraphFilters.selectionTxRowWithInstances
-                            (GraphFilters.selectionTxRowAttributes
-                                |> Rs.s_root rowAttrs
-                                -- the time cell is two rows high; keep the hash centred
-                                |> Rs.s_hash [ css [ Css.alignItems Css.center |> Css.important, Css.alignSelf Css.center |> Css.important ] ]
-                            )
-                            (GraphFilters.selectionTxRowInstances
-                                |> Rs.s_date
-                                    (Just
-                                        (SidePanelComponents.sidePanelListTimeCell
-                                            { root =
-                                                { date = Locale.timestampDateUniform vc.locale (Data.timestampToPosix r.timestamp)
-                                                , time = Locale.timestampTimeUniform vc.locale vc.showTimeZoneOffset (Data.timestampToPosix r.timestamp)
-                                                }
-                                            }
-                                        )
-                                    )
-                            )
-                            { root =
-                                { date = ""
-                                , hash = truncateLongIdentifierWithLengths 6 3 (Id.id r.id)
-                                , value = money r.value
-                                }
-                            }
-                    )
     in
     GraphFilters.multiSelectionPanelWithInstances
         (GraphFilters.multiSelectionPanelAttributes
@@ -189,7 +158,7 @@ view vc model selection =
                         stats.txs
                         SelectedTxsList
                         (if isOpen SelectedTxsList then
-                            Just (listBox [ Locale.string vc.locale "Timestamp", Locale.string vc.locale "Tx hash", Locale.string vc.locale "Value" ] txItems)
+                            Just (SelectionTxTable.view vc stats.txRows)
 
                          else
                             Nothing

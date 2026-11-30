@@ -1,4 +1,4 @@
-module Model.Pathfinder.SelectionStats exposing (Stats, compute)
+module Model.Pathfinder.SelectionStats exposing (Stats, TxRow, compute)
 
 {-| Statistics for a multi-selection on the Pathfinder graph (backlog B006).
 
@@ -45,7 +45,7 @@ type alias Stats =
     , between : Float
     , txsBetween : Maybe Int
     , addressRows : List { id : Id, balance : Maybe Float }
-    , txRows : List { id : Id, timestamp : Int, value : Float }
+    , txRows : List TxRow
     , txValue : Float
     , txFirst : Maybe Int
     , txLast : Maybe Int
@@ -104,15 +104,27 @@ compute fiatCode selection network =
                                 Dict.get id network.txs
                                     |> Maybe.map
                                         (\tx ->
+                                            let
+                                                values =
+                                                    case tx.type_ of
+                                                        Account t ->
+                                                            t.value
+
+                                                        Utxo t ->
+                                                            t.raw.totalOutput
+                                            in
                                             { id = id
-                                            , timestamp = Tx.getRawTimestamp tx
-                                            , value =
+                                            , hash =
                                                 case tx.type_ of
                                                     Account t ->
-                                                        fiat t.value
+                                                        t.raw.txHash
 
                                                     Utxo t ->
-                                                        fiat t.raw.totalOutput
+                                                        t.raw.txHash
+                                            , timestamp = Tx.getRawTimestamp tx
+                                            , asset = Tx.getRawTx tx |> Tx.getAssetFromRawTx
+                                            , values = values
+                                            , value = fiat values
                                             }
                                         )
 
@@ -165,6 +177,19 @@ compute fiatCode selection network =
     , txValue = txRows |> List.map .value |> List.sum
     , txFirst = txRows |> List.map .timestamp |> List.minimum
     , txLast = txRows |> List.map .timestamp |> List.maximum
+    }
+
+
+{-| A selected transaction for the panel's list: its hash, time, the value in
+its own asset (a UTXO tx by its total output) and that value in fiat.
+-}
+type alias TxRow =
+    { id : Id
+    , hash : String
+    , timestamp : Int
+    , asset : String
+    , values : Api.Data.Values
+    , value : Float
     }
 
 
