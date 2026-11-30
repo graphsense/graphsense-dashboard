@@ -20,25 +20,23 @@ and lists are drawn here until the Figma panel has this layout.
 import Config.View as View
 import Css
 import Css.Pathfinder exposing (sidePanelCss)
-import Html.Styled exposing (Html, div, span, text)
+import Html.Styled exposing (Html, div, text)
 import Html.Styled.Attributes exposing (css, title)
 import Model.Pathfinder as Pathfinder
 import Model.Pathfinder.GraphFilter as GraphFilter
-import Model.Pathfinder.Id as Id
 import Model.Pathfinder.Selection exposing (MultiSelectOptions, SelectionList(..))
 import Model.Pathfinder.SelectionStats as SelectionStats
 import Msg.Pathfinder exposing (Msg(..))
 import RecordSetter as Rs
-import Theme.Colors as Colors
 import Theme.Html.GraphFilters as GraphFilters
 import Theme.Html.Icons as Icons
 import Theme.Html.SidePanelComponents as SidePanelComponents
 import Util.Css exposing (spread)
 import Util.Data as Data
-import Util.View exposing (onClickWithStop, testId, truncateLongIdentifierWithLengths)
+import Util.View exposing (onClickWithStop, testId)
 import View.Locale as Locale
 import View.Pathfinder.Details exposing (dataTab)
-import View.Pathfinder.Table.SelectionTxTable as SelectionTxTable
+import View.Pathfinder.Table.SelectionTables as SelectionTables
 
 
 view : View.Config -> Pathfinder.Model -> List MultiSelectOptions -> Html Msg
@@ -95,26 +93,8 @@ view vc model selection =
         isOpen list =
             List.member list model.openSelectionLists
 
-        rowAttrs =
-            [ testId "gs-selection-list-item"
-            , css [ Css.width (Css.pct 100) |> Css.important, Css.hover [ Css.property "background-color" Colors.greyBlue20 ] ]
-            ]
-
         row label value =
             { label = label, value = value }
-
-        addressItems =
-            stats.addressRows
-                |> List.map
-                    (\r ->
-                        GraphFilters.selectionAddressRowWithAttributes
-                            (GraphFilters.selectionAddressRowAttributes |> Rs.s_root rowAttrs)
-                            { root =
-                                { identifier = truncateLongIdentifierWithLengths 8 4 (Id.id r.id)
-                                , balance = r.balance |> Maybe.map money |> Maybe.withDefault "–"
-                                }
-                            }
-                    )
     in
     GraphFilters.multiSelectionPanelWithInstances
         (GraphFilters.multiSelectionPanelAttributes
@@ -144,7 +124,7 @@ view vc model selection =
                         stats.addresses
                         SelectedAddressesList
                         (if isOpen SelectedAddressesList then
-                            Just (listBox [ Locale.string vc.locale "Address", Locale.string vc.locale "Balance" ] addressItems)
+                            Just (SelectionTables.addresses vc stats.addressRows)
 
                          else
                             Nothing
@@ -158,7 +138,7 @@ view vc model selection =
                         stats.txs
                         SelectedTxsList
                         (if isOpen SelectedTxsList then
-                            Just (SelectionTxTable.view vc stats.txRows)
+                            Just (SelectionTables.transactions vc stats.txRows)
 
                          else
                             Nothing
@@ -214,53 +194,11 @@ listTab tid label count list content =
                     )
                     { root = { label = label, number = String.fromInt count } }
             , disabled = count == 0
-            , content = content |> Maybe.map (\c -> div [ css [ Css.padding3 Css.zero (Css.px 16) (Css.px 12) ] ] [ c ])
+            , content =
+                content
+                    -- edges as in the address details' tables, whose first
+                    -- column (the checkbox) starts about 20 px in
+                    |> Maybe.map (\c -> div [ css [ Css.width (Css.pct 100), Css.boxSizing Css.borderBox, Css.padding4 Css.zero (Css.px 8) (Css.px 8) (Css.px 16) ] ] [ c ])
             , onClick = UserToggledSelectionList list
             }
         ]
-
-
-{-| The list with column headings styled as the transaction tables' of the
-details panels (generated list head cell).
--}
-listBox : List String -> List (Html Msg) -> Html Msg
-listBox headings items =
-    let
-        headStyles =
-            SidePanelComponents.sidePanelListHeadCell_details.styles
-                ++ SidePanelComponents.sidePanelListHeadCellPlaceholder_details.styles
-    in
-    div [ css [ Css.marginTop (Css.px 4), Css.fontSize (Css.px 12) ] ]
-        (div
-            [ css
-                [ Css.displayFlex
-                , Css.property "gap" "8px"
-                , Css.paddingLeft (Css.px 4)
-                , Css.paddingRight (Css.px 4)
-                ]
-            ]
-            (List.indexedMap
-                (\i h ->
-                    span
-                        [ css
-                            (headStyles
-                                ++ (if i == List.length headings - 1 then
-                                        [ Css.flexGrow (Css.num 1)
-                                        , Css.justifyContent Css.flexEnd |> Css.important
-                                        , Css.paddingRight Css.zero |> Css.important
-                                        ]
-
-                                    else if i == 0 && List.length headings > 2 then
-                                        [ Css.width (Css.px 92), Css.flexShrink Css.zero ]
-
-                                    else
-                                        [ Css.flexGrow (Css.num 1) ]
-                                   )
-                            )
-                        ]
-                        [ text h ]
-                )
-                headings
-            )
-            :: items
-        )

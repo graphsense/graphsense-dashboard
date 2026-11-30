@@ -82,7 +82,7 @@ suite =
             \_ ->
                 twoSelected
                     |> App.html
-                    |> Query.findAll [ byTestId "gs-selection-list-item" ]
+                    |> Query.findAll [ Selector.tag "tbody" ]
                     |> Query.count (Expect.equal 0)
         , test "its toggle opens the list, one row per address" <|
             \_ ->
@@ -91,7 +91,9 @@ suite =
                 twoSelected
                     |> App.step (UserToggledSelectionList SelectedAddressesList)
                     |> App.html
-                    |> Query.findAll [ byTestId "gs-selection-list-item" ]
+                    |> Query.find [ byTestId "gs-selection-list-addresses" ]
+                    |> Query.find [ Selector.tag "tbody" ]
+                    |> Query.findAll [ Selector.tag "tr" ]
                     |> Query.count (Expect.equal 2)
         , test "without selected transactions there is no transactions block" <|
             \_ ->
