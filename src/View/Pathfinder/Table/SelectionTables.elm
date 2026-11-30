@@ -14,6 +14,7 @@ width.
 import Basics.Extra exposing (flip)
 import Config.View as View
 import Css
+import Css.Global
 import Css.Table exposing (styles)
 import Html.Styled exposing (Html)
 import Html.Styled.Attributes exposing (css)
@@ -44,6 +45,25 @@ timestampTitle =
 valueTitle : String
 valueTitle =
     "Value"
+
+
+{-| The tables run edge to edge; their first column keeps some room on the
+left, where the address details' tables have the checkbox. First of type,
+not first child: elm-css puts a style span at the start of each row.
+-}
+withFirstColumnInset : Table.Customizations data Msg -> Table.Customizations data Msg
+withFirstColumnInset c =
+    { c
+        | tableAttrs =
+            c.tableAttrs
+                ++ [ css
+                        [ Css.Global.descendants
+                            [ Css.Global.selector "th:first-of-type, td:first-of-type"
+                                [ Css.paddingLeft (Css.px 16) |> Css.important ]
+                            ]
+                        ]
+                   ]
+    }
 
 
 {-| Head cells as TransactionTable.config styles them.
@@ -100,6 +120,7 @@ config vc =
             initCustomHeaders
                 |> addHeaderAttributes valueTitle [ css [ Css.textAlign Css.right ] ]
                 |> flip (applyHeaderCustomizations headStyles vc) (customizations vc)
+                |> withFirstColumnInset
         }
 
 
@@ -151,4 +172,5 @@ addressConfig vc =
             initCustomHeaders
                 |> addHeaderAttributes balanceTitle [ css [ Css.textAlign Css.right ] ]
                 |> flip (applyHeaderCustomizations headStyles vc) (customizations vc)
+                |> withFirstColumnInset
         }
