@@ -195,10 +195,7 @@ listTab tid label count list content =
                     { root = { label = label, number = String.fromInt count } }
             , disabled = count == 0
             , content =
-                content
-                    -- edges as in the address details' tables, whose first
-                    -- column (the checkbox) starts about 20 px in
-                    |> Maybe.map (\c -> div [ css [ Css.width (Css.pct 100), Css.boxSizing Css.borderBox, Css.padding4 Css.zero (Css.px 8) (Css.px 8) (Css.px 16) ] ] [ c ])
+                content |> Maybe.map (\c -> div [ css [ Css.width (Css.pct 100), Css.paddingBottom (Css.px 8) ] ] [ c ])
             , onClick = UserToggledSelectionList list
             }
         ]
