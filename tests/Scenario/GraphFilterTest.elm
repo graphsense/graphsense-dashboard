@@ -21,7 +21,7 @@ import Model.Pathfinder.Highlighting as Highlighting
 import Model.Pathfinder.Id exposing (Id)
 import Model.Pathfinder.Overview as Overview
 import Model.Pathfinder.SearchBox as SearchBox exposing (Highlight(..))
-import Model.Pathfinder.Selection exposing (Selection(..))
+import Model.Pathfinder.Selection exposing (MultiSelectOptions(..), Selection(..))
 import Model.Pathfinder.Tools exposing (ToolbarHovercardType(..))
 import Model.Search as Search
 import Msg.Pathfinder exposing (Msg(..))
@@ -38,6 +38,7 @@ import Test.Html.Event as Event
 import Test.Html.Query as Query
 import Test.Html.Selector as Selector exposing (Selector)
 import Time
+import Util.Annotations as Annotations
 import View.Pathfinder.GraphFilter
 
 
@@ -248,15 +249,33 @@ suite =
                         [ expectAddressNodes 4
                         , App.model >> .graphFilter >> .limit >> Expect.equal 500
                         ]
-        , test "a selected address is greyed, not hidden" <|
+        , test "a selected address the filters hide is hidden and leaves the selection" <|
             \_ ->
                 graph
                     |> App.mapModel (s_selection (SelectedAddress (addr "c")))
                     |> filter GraphFilterMsg.UserToggledHideTiny
                     |> Expect.all
+                        [ expectAddressNodes 3
+                        , hiddenAddresses >> Expect.equal [ addr "c" ]
+                        , App.model >> .selection >> Expect.equal NoSelection
+                        ]
+        , test "an annotated address is greyed, not hidden" <|
+            \_ ->
+                graph
+                    |> App.mapModel (\m -> { m | annotations = Annotations.set (addr "c") "note" Nothing m.annotations })
+                    |> filter GraphFilterMsg.UserToggledHideTiny
+                    |> Expect.all
                         [ expectAddressNodes 4
                         , App.model >> .highlighting >> .filter >> .greyedAddresses >> Set.toList >> Expect.equal [ addr "c" ]
                         ]
+        , test "a multi-selection keeps what the filters leave on the graph" <|
+            \_ ->
+                graph
+                    |> App.mapModel (s_selection (MultiSelect [ MSelectedAddress (addr "b"), MSelectedAddress (addr "c") ]))
+                    |> filter GraphFilterMsg.UserToggledHideTiny
+                    |> App.model
+                    |> .selection
+                    |> Expect.equal (MultiSelect [ MSelectedAddress (addr "b") ])
         , test "a transfer added while the filter is on is filtered on arrival" <|
             \_ ->
                 graph
