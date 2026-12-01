@@ -792,6 +792,10 @@ app.ports.saveToLocalStorage.subscribe(data => {
 });
 
 window.onerror = (message, source, lineno, colno, error) => {
+  // benign browser warning (a resize callback changed layout within the same
+  // frame, e.g. ResizeSensor below); the remaining notifications are delivered
+  // next frame, so it must not reach the user as an error toast
+  if (typeof message === 'string' && message.startsWith('ResizeObserver loop')) return true
   app.ports.uncaughtError.send({message: message + 'win'})
   // log the full error so the stack trace of crashes in compiled Elm code is
   // not swallowed (message alone gives no hint where a crash originated)
