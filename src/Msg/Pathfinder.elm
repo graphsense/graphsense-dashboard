@@ -27,6 +27,7 @@ import Msg.Search as Search
 import Plugin.Msg as Plugin
 import Route.Pathfinder exposing (Route)
 import Set exposing (Set)
+import Table
 import Time
 import Update.Pathfinder.WorkflowNextTxByTime as WorkflowNextTxByTime
 import Update.Pathfinder.WorkflowNextUtxoTx as WorkflowNextUtxoTx
@@ -76,6 +77,7 @@ type Msg
     | UserClickedRedo
     | UserClosedDetailsView
     | UserToggledSelectionList SelectionList
+    | UserSortedSelectedTxs Table.State
     | UserPressedModKey
     | UserReleasedModKey
     | RuntimeModKeyHeld Int

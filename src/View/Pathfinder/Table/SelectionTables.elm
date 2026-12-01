@@ -31,10 +31,14 @@ import View.Pathfinder.PagedTable exposing (customizations)
 import View.Pathfinder.Table.Columns as Columns exposing (addHeaderAttributes, applyHeaderCustomizations, initCustomHeaders)
 
 
-transactions : View.Config -> List TxRow -> Html Msg
-transactions vc rows =
-    -- newest first, as in the address details
-    Table.view (config vc) (Table.sortBy timestampTitle True) rows
+{-| Sorted as the user picked by the column heads (`Just` state), else
+newest first, as in the address details.
+-}
+transactions : View.Config -> Maybe Table.State -> List TxRow -> Html Msg
+transactions vc sort rows =
+    Table.view (config vc)
+        (sort |> Maybe.withDefault (Table.sortBy timestampTitle True))
+        rows
 
 
 timestampTitle : String
@@ -85,7 +89,7 @@ config : View.Config -> Table.Config TxRow Msg
 config vc =
     Table.customConfig
         { toId = .id >> Id.toString
-        , toMsg = \_ -> NoOp
+        , toMsg = UserSortedSelectedTxs
         , columns =
             [ Columns.timestampDateMultiRowColumn vc timestampTitle .timestamp
             , Table.veryCustomColumn

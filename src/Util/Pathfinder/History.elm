@@ -73,6 +73,9 @@ shallPushHistory msg _ =
         UserToggledSelectionList _ ->
             False
 
+        UserSortedSelectedTxs _ ->
+            False
+
         UserPressedModKey ->
             False
 

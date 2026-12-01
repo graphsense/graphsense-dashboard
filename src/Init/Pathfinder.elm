@@ -81,6 +81,7 @@ init us =
       , modKeyPressCount = 0
       , showShortcutHints = False
       , openSelectionLists = []
+      , selectedTxsSort = Nothing
       , showModSelecting = False
       , isDirty = False
       , helpDropdownOpen = False

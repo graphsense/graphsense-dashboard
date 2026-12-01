@@ -138,7 +138,7 @@ view vc model selection =
                         stats.txs
                         SelectedTxsList
                         (if isOpen SelectedTxsList then
-                            Just (SelectionTables.transactions vc stats.txRows)
+                            Just (SelectionTables.transactions vc model.selectedTxsSort stats.txRows)
 
                          else
                             Nothing
