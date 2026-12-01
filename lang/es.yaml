@@ -135,6 +135,7 @@ year: año
 years: años
 month: mes
 months: meses
+weeks: semanas
 day: día
 days: días
 hour: hora
@@ -690,6 +691,7 @@ dark: "Oscuro"
 "Filters on · 1 edge hidden": "Filtros activos · 1 arista oculta"
 "Filters on · 1 edge greyed out": "Filtros activos · 1 arista en gris"
 "click a day, drag a period": "haz clic en un día, arrastra un periodo"
+"click to clear": "haz clic para borrar"
 "The time filter works in the transaction view": "El filtro de tiempo funciona en la vista de transacciones"
 "Any time": "Cualquier fecha"
 "One day": "Un día"

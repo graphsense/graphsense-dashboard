@@ -114,67 +114,42 @@ update zone msg model =
                 |> Maybe.withDefault model
 
         UserPressedStripBucket bucket ->
-            -- picks that bar at once, so a release anywhere keeps it
-            click zone bucket model |> (\m -> { m | stripDrag = Just bucket })
+            if model.period == Nothing then
+                -- picks that bar at once, so a release anywhere keeps it
+                click zone bucket model |> dragFrom bucket False
+
+            else
+                -- a click clears the picked period, a drag picks a new one
+                model |> dragFrom bucket True
 
         UserEnteredStripBucket bucket ->
-            case model.stripDrag of
-                Just anchor ->
-                    if anchor == bucket then
-                        -- back on the bar it started on
-                        click zone anchor model |> (\m -> { m | stripDrag = Just anchor })
-
-                    else
-                        { model | timeMode = DateRange, period = Just (union anchor bucket) }
-
-                Nothing ->
-                    model
+            dragTo zone bucket model
 
         UserEnteredStripFold before after ->
             -- a fold has no transfers: the drag reaches the bar on the near
             -- side of it, seen from where it started
             case model.stripDrag of
-                Just anchor ->
-                    let
-                        near =
-                            if Time.posixToMillis anchor.from <= Time.posixToMillis before.from then
-                                before
-
-                            else
-                                after
-                    in
-                    if near == anchor then
-                        click zone anchor model |> (\m -> { m | stripDrag = Just anchor })
+                Just { anchor } ->
+                    if Time.posixToMillis anchor.from <= Time.posixToMillis before.from then
+                        dragTo zone before model
 
                     else
-                        { model | timeMode = DateRange, period = Just (union anchor near) }
+                        dragTo zone after model
 
                 Nothing ->
                     model
 
         UserReleasedStripBucket bucket ->
-            case model.stripDrag of
-                Just anchor ->
-                    if anchor == bucket then
-                        click zone bucket model
-
-                    else
-                        { model | stripDrag = Nothing, timeMode = DateRange, period = Just (union anchor bucket) }
-
-                Nothing ->
-                    model
+            dragTo zone bucket model |> release
 
         UserLeftStrip end ->
             -- the drag goes on; past an end of the strip it reaches that end
-            case ( model.stripDrag, end ) of
-                ( Just anchor, Just bucket ) ->
-                    { model | timeMode = DateRange, period = Just (union anchor bucket) }
-
-                _ ->
-                    model
+            end
+                |> Maybe.map (\bucket -> dragTo zone bucket model)
+                |> Maybe.withDefault model
 
         UserReleasedOffStrip ->
-            { model | stripDrag = Nothing }
+            release model
 
         UserToggledShowHidden ->
             { model | showHiddenGrey = not model.showHiddenGrey }
@@ -205,6 +180,50 @@ span zone a b =
     { from = (GraphFilter.dayBounds zone first).from
     , until = (GraphFilter.dayBounds zone last).until
     }
+
+
+dragFrom : Period -> Bool -> Model -> Model
+dragFrom anchor clears model =
+    { model | stripDrag = Just { anchor = anchor, clears = clears } }
+
+
+{-| The pointer is on `bucket` while the button is down: the period from
+where the drag started to there; back on the start bar, that bar alone.
+A press that would clear the period does nothing until it moves.
+-}
+dragTo : Time.Zone -> Period -> Model -> Model
+dragTo zone bucket model =
+    case model.stripDrag of
+        Just { anchor, clears } ->
+            if anchor /= bucket then
+                { model | timeMode = DateRange, period = Just (union anchor bucket) }
+                    |> dragFrom anchor False
+
+            else if clears then
+                model
+
+            else
+                click zone anchor model |> dragFrom anchor False
+
+        Nothing ->
+            model
+
+
+{-| The button comes up: a press that never moved while a period was picked
+clears it; anything else keeps what the drag picked.
+-}
+release : Model -> Model
+release model =
+    case model.stripDrag of
+        Just { clears } ->
+            if clears then
+                { model | stripDrag = Nothing, timeMode = AnyTime, period = Nothing }
+
+            else
+                { model | stripDrag = Nothing }
+
+        Nothing ->
+            model
 
 
 {-| A press and release on the same bar: that day, or that bucket when a bar
