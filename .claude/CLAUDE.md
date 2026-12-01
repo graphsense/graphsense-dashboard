@@ -313,6 +313,11 @@ A spec example can also be incomplete: `stats` and `address_tag` omit fields a l
 
 `make check-lang` (part of `make test`) fails when a locale lost a key that `lang/en.yaml` or a `View.Locale` call still uses. Note that `en.yaml` is an *override* map, not a full key list — a lookup that misses falls back to the key itself, which is the English text. Known gaps are baselined in `lang/untranslated-baseline.json`; refresh with `node tools/check_lang.mjs --update-baseline`. The baseline also fails once a key in it gets translated, so it shrinks instead of rotting.
 
+Two more traps when adding translations (for what the check cannot see, see the lang notes above):
+
+- Lookups lowercase only the first character of a key (`normalize` in the script, `View.Locale.string` in the app), not the whole key: `"Under 1 EUR"` needs the entry `under 1 EUR`, and `under 1 eur` never matches.
+- The app reads the merged translations in `generated/public/lang/`, which `tools/generate.js` writes from core and plugin `lang/` files; `copy-public` leaves that directory alone. A running dev server therefore keeps the old texts after a lang edit: run `make plugin-gen` (forces the regeneration), then reload. To look at a locale in the browser, set Playwright's `locale` (e.g. `'de-DE'`).
+
 ### The browser layer (`e2e/`)
 
 ```bash
