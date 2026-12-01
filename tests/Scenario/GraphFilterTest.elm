@@ -183,6 +183,23 @@ popover =
         >> Query.fromHtml
 
 
+{-| A graph with one transfer per asset in `assets`.
+-}
+withAssets : List String -> App
+withAssets assets =
+    App.init
+        |> App.mapModel (s_network (networkOf [ "a", "b" ] (assets |> List.indexedMap (\i a -> accountTx ("t" ++ a) "a" "b" a (usd 1) (day i)))))
+        |> App.step NoOp
+
+
+assetsSection : App -> Query.Single Msg
+assetsSection =
+    App.model
+        >> View.Pathfinder.GraphFilter.assetsSection Env.viewConfig
+        >> Html.Styled.toUnstyled
+        >> Query.fromHtml
+
+
 {-| A graph with one transfer on each of `days`.
 -}
 transfersOn : List Int -> App
@@ -433,6 +450,31 @@ suite =
                         |> Query.find [ byTestId "gs-toolbar-filter" ]
                         |> Event.simulate Event.click
                         |> Event.expect (GraphFilterMsg GraphFilterMsg.UserClickedToggleFilter)
+            , describe "the assets section"
+                [ test "without transfers it says so" <|
+                    \_ -> withAssets [] |> assetsSection |> Query.has [ Selector.text "No transfers on the graph yet" ]
+                , test "with one asset there is nothing to choose: a sentence, no chip" <|
+                    \_ ->
+                        withAssets [ "eth" ]
+                            |> assetsSection
+                            |> Expect.all
+                                [ Query.has [ byTestId "gs-filter-assets-only", Selector.text "Only ETH on the graph" ]
+                                , Query.findAll [ byTestId "gs-filter-asset" ] >> Query.count (Expect.equal 0)
+                                ]
+                , test "a lone asset that is hidden keeps its chip, so it can be shown again" <|
+                    \_ ->
+                        withAssets [ "eth" ]
+                            |> filter (GraphFilterMsg.UserToggledAsset "eth")
+                            |> assetsSection
+                            |> Query.findAll [ byTestId "gs-filter-asset" ]
+                            |> Query.count (Expect.equal 1)
+                , test "with several assets, a chip each" <|
+                    \_ ->
+                        withAssets [ "eth", "usdt" ]
+                            |> assetsSection
+                            |> Query.findAll [ byTestId "gs-filter-asset" ]
+                            |> Query.count (Expect.equal 2)
+                ]
             , test "toggling opens the popover, toggling again closes it" <|
                 \_ ->
                     graph

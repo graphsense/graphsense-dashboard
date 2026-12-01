@@ -1,4 +1,4 @@
-module View.Pathfinder.GraphFilter exposing (popover, statusRow, timeSection, toolbarButton)
+module View.Pathfinder.GraphFilter exposing (assetsSection, popover, statusRow, timeSection, toolbarButton)
 
 {-| The on-graph filter UI: the toolbar button, its popover and the row of
 active-filter chips above the graph.
@@ -96,9 +96,6 @@ popover vc model hc =
 
         below =
             GraphFilter.countBelowLimit vc.preferredFiatCurrency model.config.tracingMode f.limit model.network
-
-        assets =
-            GraphFilter.assetsOnGraph model.config.tracingMode model.network
     in
     div
         [ testId "gs-graph-filter"
@@ -167,30 +164,7 @@ popover vc model hc =
                         [ link vc (Locale.string vc.locale "Change limit") (msg GraphFilterMsg.UserClickedChangeLimit) ]
                 ]
             , timeSection vc model
-            , div []
-                [ div [ css [ Css.fontWeight (Css.int 600), Css.marginBottom (Css.px 8) ] ] [ Locale.text vc.locale "Assets" ]
-                , if List.isEmpty assets then
-                    div [ css [ Css.property "color" Colors.greyBlue500 ] ] [ Locale.text vc.locale "No transfers on the graph yet" ]
-
-                  else
-                    div []
-                        [ div [ css [ Css.displayFlex, Css.flexWrap Css.wrap, Css.alignItems Css.center, Css.property "gap" "4px" ] ]
-                            (List.map
-                                (\asset ->
-                                    optionChip (String.toUpper asset)
-                                        (not (Set.member asset f.excludedAssets))
-                                        (msg (GraphFilterMsg.UserToggledAsset asset))
-                                )
-                                assets
-                            )
-                        , if Dict.isEmpty model.network.conversions then
-                            text ""
-
-                          else
-                            div [ css [ Css.property "color" Colors.greyBlue500, Css.fontSize (Css.px 11), Css.marginTop (Css.px 6) ] ]
-                                [ Locale.text vc.locale "A swap stays on the graph as long as one of its two assets is shown." ]
-                        ]
-                ]
+            , assetsSection vc model
             ]
         , div
             [ css
@@ -441,6 +415,51 @@ bar.
 maxBars : Int
 maxBars =
     120
+
+
+{-| The assets on the graph, to show or hide: none yet, one (nothing to
+choose: a sentence, Adva 2026-12-01), or a chip per asset. Exposed only so
+scenario tests can render it: the popover is a hovercard.
+-}
+assetsSection : View.Config -> Pathfinder.Model -> Html Msg
+assetsSection vc model =
+    let
+        f =
+            model.graphFilter
+
+        assets =
+            GraphFilter.assetsOnGraph model.config.tracingMode model.network
+    in
+    div []
+        [ div [ css [ Css.fontWeight (Css.int 600), Css.marginBottom (Css.px 8) ] ] [ Locale.text vc.locale "Assets" ]
+        , if List.isEmpty assets then
+            div [ css [ Css.property "color" Colors.greyBlue500 ] ] [ Locale.text vc.locale "No transfers on the graph yet" ]
+
+          else if List.length assets == 1 && Set.isEmpty f.excludedAssets then
+            -- nothing to choose from (Adva, 2026-12-01); a lone asset
+            -- that is hidden keeps its chip, so it can be shown again
+            div [ testId "gs-filter-assets-only", css [ Css.property "color" Colors.greyBlue500 ] ]
+                [ Locale.interpolated vc.locale "Only {0} on the graph" (List.map String.toUpper assets) |> text ]
+
+          else
+            div []
+                [ div [ css [ Css.displayFlex, Css.flexWrap Css.wrap, Css.alignItems Css.center, Css.property "gap" "4px" ] ]
+                    (List.map
+                        (\asset ->
+                            optionChip (String.toUpper asset)
+                                (not (Set.member asset f.excludedAssets))
+                                (msg (GraphFilterMsg.UserToggledAsset asset))
+                        )
+                        assets
+                    )
+                , if Dict.isEmpty model.network.conversions then
+                    text ""
+
+                  else
+                    div [ css [ Css.property "color" Colors.greyBlue500, Css.fontSize (Css.px 11), Css.marginTop (Css.px 6) ] ]
+                        [ Locale.text vc.locale "A swap stays on the graph as long as one of its two assets is shown." ]
+                ]
+        ]
 
 
 timeSection : View.Config -> Pathfinder.Model -> Html Msg
