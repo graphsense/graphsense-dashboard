@@ -1,4 +1,4 @@
-module View.Pathfinder.GraphFilter exposing (popover, statusRow, toolbarButton)
+module View.Pathfinder.GraphFilter exposing (popover, statusRow, timeSection, toolbarButton)
 
 {-| The on-graph filter UI: the toolbar button, its popover and the row of
 active-filter chips above the graph.
@@ -13,6 +13,7 @@ then they move to the generated `Theme` modules.
 import Config.Pathfinder exposing (TracingMode(..))
 import Config.View as View
 import Css
+import Css.Global
 import Dict
 import Hovercard
 import Html.Styled as Html exposing (Html, div, input, span, text)
@@ -492,7 +493,7 @@ timeSection vc model =
 
                     -- above the date fields: they appear when a drag starts,
                     -- and must not push the strip away from the pointer
-                    , activityStrip vc f.period buckets
+                    , activityStrip vc f.period (f.stripDrag /= Nothing) buckets
                     , case f.timeMode of
                         AnyTime ->
                             text ""
@@ -559,49 +560,21 @@ dateField vc tid bounds value toMsg =
         []
 
 
-{-| A folded quiet stretch of the activity strip (see `GraphFilter.activity`),
-as in the design prototype (v3): a hatched band that grows with the stretch
-(log scale, 12 to 40 px); its length and dates are in the tooltip, the dates
-at its edges under the strip.
+{-| The width of the strip's drawing area: the popover (320) less its padding
+(2 × 12) and the strip's own (2 × 4).
 -}
-foldBand : View.Config -> Int -> Bucket -> Html Msg
-foldBand vc days after =
-    let
-        until =
-            Time.posixToMillis after.period.from - 1
-
-        from =
-            until + 1 - days * dayMillis
-    in
-    div
-        [ testId "gs-filter-strip-gap"
-        , HA.title
-            (Locale.interpolated vc.locale
-                "No transfers for {0} ({1} – {2})"
-                [ Locale.durationToStringWithPrecision vc.locale 1 (days * dayMillis)
-                , Locale.timestampDateUniform vc.locale (Time.millisToPosix from)
-                , Locale.timestampDateUniform vc.locale (Time.millisToPosix until)
-                ]
-            )
-        , css
-            [ Css.property "flex" ("0 0 " ++ String.fromFloat (foldWidth days) ++ "px")
-            , Css.margin2 (Css.px 1) (Css.px 1.5)
-            , Css.borderRadius (Css.px 2)
-            , Css.property "background"
-                ("repeating-linear-gradient(45deg, "
-                    ++ Colors.greyBlue200
-                    ++ " 0 1.5px, "
-                    ++ Colors.greyBlue50
-                    ++ " 1.5px 3.5px)"
-                )
-            ]
-        ]
-        []
+stripWidth : Float
+stripWidth =
+    288
 
 
+{-| The width of a folded quiet stretch (see `GraphFilter.activity`), as in
+the design prototype (v3): a hatched band that grows with the stretch (log
+scale, 12 to 40 px), plus its margins.
+-}
 foldWidth : Int -> Float
 foldWidth days =
-    4 + 10 * logBase 10 (toFloat (max 1 days)) |> round |> toFloat |> clamp 12 40
+    4 + 10 * logBase 10 (toFloat (max 1 days)) |> round |> toFloat |> clamp 12 40 |> (+) 3
 
 
 dayMillis : Int
@@ -609,15 +582,100 @@ dayMillis =
     86400000
 
 
-{-| Money moved per bar, height relative to the busiest bar (square root, so
-small days stay visible next to a big one). Press a bar to pick it, drag to
-pick a period. Bars outside the picked period are light.
+{-| What the strip draws, left to right, with its position in the drawing
+area. A fold carries the buckets right before and after it.
 -}
-activityStrip : View.Config -> Maybe Period -> List Bucket -> Html Msg
-activityStrip vc period buckets =
+type StripItem
+    = FoldItem Int Bucket Bucket
+    | BarItem Bucket
+
+
+type alias Placed =
+    { x : Float, w : Float, item : StripItem }
+
+
+{-| Where everything goes on the strip (design notes of 2026-11-30): every
+bar gets a slot of the same width, the drawing width shared out, but between
+2 and 12 px. Bars at the 12 px cap are centred instead of stretched. When the
+slots would not fit at 2 px, the folds shrink to their minimum first.
+-}
+stripLayout : List Bucket -> { items : List Placed, runs : List ( Float, Float ), slot : Float }
+stripLayout buckets =
+    let
+        slots =
+            List.length buckets |> max 1 |> toFloat
+
+        folds =
+            List.filterMap .gapBefore buckets
+
+        fit fw =
+            ( fw, (stripWidth - List.sum (List.map fw folds)) / slots )
+
+        ( fullFolds, fullSlot ) =
+            fit foldWidth
+
+        ( foldW, slot ) =
+            if fullSlot >= 2 then
+                ( fullFolds, min 12 fullSlot )
+
+            else
+                fit (always (foldWidth 1))
+                    |> Tuple.mapSecond (max 2)
+
+        total =
+            slot * slots + List.sum (List.map foldW folds)
+
+        offset =
+            max 0 ((stripWidth - total) / 2)
+
+        place b ( x, acc, runs ) =
+            let
+                ( x1, withFold, runs1 ) =
+                    case ( b.gapBefore, acc ) of
+                        ( Just days, { item } :: _ ) ->
+                            let
+                                before =
+                                    case item of
+                                        BarItem p ->
+                                            p
+
+                                        FoldItem _ _ p ->
+                                            p
+                            in
+                            ( x + foldW days
+                            , { x = x, w = foldW days, item = FoldItem days before b } :: acc
+                            , ( x + foldW days, x + foldW days ) :: runs
+                            )
+
+                        _ ->
+                            ( x, acc, runs )
+            in
+            ( x1 + slot
+            , { x = x1, w = slot, item = BarItem b } :: withFold
+            , case runs1 of
+                ( from, _ ) :: rest ->
+                    ( from, x1 + slot ) :: rest
+
+                [] ->
+                    [ ( x1, x1 + slot ) ]
+            )
+
+        ( _, placed, runEdges ) =
+            List.foldl place ( offset, [], [] ) buckets
+    in
+    { items = List.reverse placed, runs = List.reverse runEdges, slot = slot }
+
+
+{-| Transfers per bar, height relative to the busiest bar (square root, at
+least 3 px, so small days stay visible next to a big one). Press a bar to pick
+it, drag to pick a period. Bars outside the picked period are light. Hovering
+a bar or a fold shows its details at once (not while dragging).
+-}
+activityStrip : View.Config -> Maybe Period -> Bool -> List Bucket -> Html Msg
+activityStrip vc period dragging buckets =
     let
         top =
-            buckets |> List.map .value |> List.maximum |> Maybe.withDefault 0
+            buckets |> List.map .count |> List.maximum |> Maybe.withDefault 0
 
         inPeriod b =
             case period of
@@ -630,70 +688,18 @@ activityStrip vc period buckets =
         mouse event toMsg b =
             stopPropagationOn event (Json.Decode.succeed ( msg (toMsg b.period), True ))
 
-        bar b =
-            div
-                [ testId "gs-filter-strip-bar"
-                , HA.title (Locale.timestampDateUniform vc.locale b.period.from ++ ": " ++ Locale.fiat vc.locale vc.preferredFiatCurrency b.value)
-                , mouse "mousedown" GraphFilterMsg.UserPressedStripBucket b
-                , mouse "mouseenter" GraphFilterMsg.UserEnteredStripBucket b
-                , mouse "mouseup" GraphFilterMsg.UserReleasedStripBucket b
-                , css
-                    [ Css.flexGrow (Css.num 1)
-                    , Css.flexBasis (Css.px 0)
-                    , Css.height (Css.pct 100)
-                    , Css.displayFlex
-                    , Css.alignItems Css.flexEnd
-                    , Css.justifyContent Css.center
-                    , Css.cursor Css.pointer
-                    , Css.property "background-color" <|
-                        if period /= Nothing && inPeriod b then
-                            Colors.blue50
+        layout =
+            stripLayout buckets
 
-                        else
-                            "transparent"
-                    ]
-                ]
-                [ if b.value > 0 && top > 0 then
-                    div
-                        [ css
-                            [ Css.width (Css.pct 70)
-                            , Css.maxWidth (Css.px 8)
-                            , Css.height (Css.px (3 + sqrt (b.value / top) * 22))
-                            , Css.marginBottom (Css.px 3)
-                            , Css.borderRadius (Css.px 1)
-                            , Css.property "background-color" <|
-                                if inPeriod b then
-                                    Colors.greyBlue500
+        -- the 1 px space between bars, dropped when they get narrow
+        space =
+            if layout.slot < 4 then
+                0
 
-                                else
-                                    Colors.greyBlue100
-                            ]
-                        ]
-                        []
+            else
+                1
 
-                  else
-                    text ""
-                ]
-
-        -- the bars between folds
-        runs =
-            buckets
-                |> List.foldr
-                    (\b acc ->
-                        case acc of
-                            run :: rest ->
-                                if run |> List.head |> Maybe.andThen .gapBefore |> (/=) Nothing then
-                                    [ b ] :: acc
-
-                                else
-                                    (b :: run) :: rest
-
-                            [] ->
-                                [ [ b ] ]
-                    )
-                    []
-
-        -- long spans by month, as the day would not fit
+        -- long cases are dated by month, as the day would not fit
         long =
             case ( List.head buckets, List.reverse buckets |> List.head ) of
                 ( Just f, Just l ) ->
@@ -702,84 +708,296 @@ activityStrip vc period buckets =
                 _ ->
                     False
 
-        dateLabel =
-            if long then
-                Locale.timestampWithFormat "MMM yyyy" vc.locale
+        date format =
+            Locale.timestampWithFormat format vc.locale
+
+        tip p lines =
+            if dragging then
+                text ""
 
             else
-                Locale.timestampDateUniform vc.locale
+                tooltip (p.x + p.w / 2) lines
+
+        place p attrs =
+            div
+                (css
+                    [ Css.position Css.absolute
+                    , Css.top Css.zero
+                    , Css.bottom Css.zero
+                    , Css.left (Css.px p.x)
+                    , Css.width (Css.px p.w)
+                    , Css.hover [ Css.Global.descendants [ Css.Global.class tipClass [ Css.display Css.block ] ] ]
+                    ]
+                    :: attrs
+                )
+
+        view p =
+            case p.item of
+                FoldItem days before after ->
+                    place p
+                        [ testId "gs-filter-strip-gap"
+                        , stopPropagationOn "mouseenter" (Json.Decode.succeed ( msg (GraphFilterMsg.UserEnteredStripFold before.period after.period), True ))
+                        ]
+                        [ div
+                            [ css
+                                [ Css.position Css.absolute
+                                , Css.top (Css.px 1)
+                                , Css.bottom (Css.px 1)
+                                , Css.left (Css.px 1.5)
+                                , Css.right (Css.px 1.5)
+                                , Css.borderRadius (Css.px 2)
+                                , Css.property "background"
+                                    ("repeating-linear-gradient(45deg, "
+                                        ++ Colors.greyBlue200
+                                        ++ " 0 1.5px, "
+                                        ++ Colors.greyBlue50
+                                        ++ " 1.5px 3.5px)"
+                                    )
+                                ]
+                            ]
+                            []
+                        , tip p [ Locale.durationToStringWithPrecision vc.locale 1 (days * dayMillis) ]
+                        ]
+
+                BarItem b ->
+                    place p
+                        [ testId "gs-filter-strip-bar"
+                        , mouse "mousedown" GraphFilterMsg.UserPressedStripBucket b
+                        , mouse "mouseenter" GraphFilterMsg.UserEnteredStripBucket b
+                        , mouse "mouseup" GraphFilterMsg.UserReleasedStripBucket b
+                        , css
+                            [ Css.cursor Css.pointer
+                            , Css.property "background-color" <|
+                                if period /= Nothing && inPeriod b then
+                                    Colors.blue50
+
+                                else
+                                    "transparent"
+                            ]
+                        ]
+                        [ if b.count > 0 && top > 0 then
+                            div
+                                [ css
+                                    [ Css.position Css.absolute
+                                    , Css.left Css.zero
+                                    , Css.bottom (Css.px 3)
+                                    , Css.width (Css.px (p.w - space))
+                                    , Css.height (Css.px (3 + sqrt (toFloat b.count / toFloat top) * 22))
+                                    , Css.borderRadius (Css.px 1)
+                                    , Css.property "background-color" <|
+                                        if inPeriod b then
+                                            Colors.greyBlue500
+
+                                        else
+                                            Colors.greyBlue100
+                                    ]
+                                ]
+                                []
+
+                          else
+                            text ""
+                        , tip p
+                            [ if Time.posixToMillis b.period.until - Time.posixToMillis b.period.from < dayMillis then
+                                date "d MMM yyyy" b.period.from
+
+                              else
+                                date "d MMM" b.period.from ++ " – " ++ date "d MMM yyyy" b.period.until
+                            , case b.count of
+                                0 ->
+                                    Locale.string vc.locale "No transfers"
+
+                                1 ->
+                                    Locale.string vc.locale "1 transfer"
+
+                                n ->
+                                    Locale.interpolated vc.locale "{0} transfers" [ String.fromInt n ]
+                            ]
+                        ]
+
+        -- a thin line under each stretch of activity, so an empty day
+        -- reads as no bar rather than as a hole
+        baseline ( from, until ) =
+            div
+                [ css
+                    [ Css.position Css.absolute
+                    , Css.left (Css.px from)
+                    , Css.width (Css.px (until - from))
+                    , Css.bottom (Css.px 3)
+                    , Css.height (Css.px 1)
+                    , Css.property "background-color" Colors.greyBlue100
+                    ]
+                ]
+                []
+
+        -- one date per fold, on its right: the first day with activity
+        -- after it; dropped where it would overlap the one before or run
+        -- past the edge
+        gapDates =
+            layout.items
+                |> List.foldl
+                    (\p ( lastEnd, acc ) ->
+                        case p.item of
+                            FoldItem _ _ after ->
+                                let
+                                    label =
+                                        date
+                                            (if long then
+                                                "MMM yyyy"
+
+                                             else
+                                                "d MMM"
+                                            )
+                                            after.period.from
+
+                                    x =
+                                        p.x + p.w
+
+                                    end =
+                                        x + labelWidth label
+                                in
+                                if x < lastEnd + 4 || end > stripWidth then
+                                    ( lastEnd, acc )
+
+                                else
+                                    ( end
+                                    , span [ css [ Css.position Css.absolute, Css.left (Css.px x), Css.whiteSpace Css.noWrap ] ] [ text label ] :: acc
+                                    )
+
+                            BarItem _ ->
+                                ( lastEnd, acc )
+                    )
+                    ( -1000, [] )
+                |> Tuple.second
+                |> List.reverse
+
+        footerDate =
+            date
+                (if long then
+                    "d MMM yyyy"
+
+                 else
+                    "d MMM"
+                )
+
+        -- where the pointer left the strip (`offsetX`, from the strip's
+        -- left edge, so with its 4 px padding): past the first or last bar,
+        -- the drag reaches that end
+        pastEnd x =
+            case ( List.head buckets, List.reverse buckets |> List.head, List.reverse layout.items |> List.head ) of
+                ( Just l, Just r, Just end ) ->
+                    if x <= 4 + (List.head layout.items |> Maybe.map .x |> Maybe.withDefault 0) then
+                        Just l.period
+
+                    else if x >= 4 + end.x + end.w then
+                        Just r.period
+
+                    else
+                        Nothing
+
+                _ ->
+                    Nothing
+
+        drawingArea attrs =
+            div (css [ Css.position Css.relative, Css.width (Css.px stripWidth), Css.height (Css.pct 100) ] :: attrs)
     in
     case ( List.head buckets, List.reverse buckets |> List.head ) of
-        ( Just _, Just _ ) ->
+        ( Just first, Just last ) ->
             div []
                 [ div
                     [ testId "gs-filter-strip"
-                    , stopPropagationOn "mouseleave" (Json.Decode.succeed ( msg GraphFilterMsg.UserLeftStrip, True ))
+                    , stopPropagationOn "mouseleave" (Json.Decode.map (\x -> ( msg (GraphFilterMsg.UserLeftStrip (pastEnd x)), True )) (Json.Decode.field "offsetX" Json.Decode.float))
                     , css
-                        [ Css.displayFlex
-                        , Css.height (Css.px 32)
+                        [ Css.height (Css.px 32)
                         , Css.padding2 Css.zero (Css.px 4)
                         , Css.borderRadius (Css.px 4)
                         , Css.property "background-color" Colors.greyBlue20
                         , Css.property "user-select" "none"
                         ]
                     ]
-                    (runs
-                        |> List.concatMap
-                            (\run ->
-                                case run of
-                                    b :: _ ->
-                                        (b.gapBefore |> Maybe.map (\days -> [ foldBand vc days b ]) |> Maybe.withDefault [])
-                                            ++ List.map bar run
+                    [ drawingArea [] (List.map baseline layout.runs ++ List.map view layout.items) ]
+                , if List.isEmpty gapDates then
+                    text ""
 
-                                    [] ->
-                                        []
-                            )
-                    )
-
-                -- the dates under the strip, mirroring its runs: first and
-                -- last date of each, so they sit at the strip's ends and at
-                -- the edges of the folds
-                , div [ css [ Css.displayFlex, Css.padding2 Css.zero (Css.px 4), Css.marginTop (Css.px 3), Css.fontSize (Css.px 10), Css.property "color" Colors.greyBlue500 ] ]
-                    (runs
-                        |> List.concatMap
-                            (\run ->
-                                case ( run, List.reverse run ) of
-                                    ( b :: _, l :: _ ) ->
-                                        (b.gapBefore |> Maybe.map (\days -> [ span [ css [ Css.property "flex" ("0 0 " ++ String.fromFloat (foldWidth days + 3) ++ "px") ] ] [] ]) |> Maybe.withDefault [])
-                                            ++ [ div
-                                                    [ css
-                                                        [ Css.property "flex" (String.fromInt (List.length run) ++ " 1 0")
-                                                        , Css.displayFlex
-
-                                                        -- a lone bar is centred in its cell, so is its date
-                                                        , if List.length run == 1 then
-                                                            Css.justifyContent Css.center
-
-                                                          else
-                                                            Css.justifyContent Css.spaceBetween
-                                                        , Css.property "gap" "4px"
-                                                        , Css.whiteSpace Css.noWrap
-                                                        , Css.minWidth Css.zero
-                                                        ]
-                                                    ]
-                                                    (if b == l then
-                                                        [ span [] [ text (dateLabel b.period.from) ] ]
-
-                                                     else
-                                                        [ span [] [ text (dateLabel b.period.from) ]
-                                                        , span [] [ text (dateLabel l.period.from) ]
-                                                        ]
-                                                    )
-                                               ]
-
-                                    _ ->
-                                        []
-                            )
-                    )
-                , div [ css [ Css.marginTop (Css.px 2), Css.fontSize (Css.px 11), Css.property "color" Colors.greyBlue500, Css.textAlign Css.center ] ]
-                    [ Locale.text vc.locale "click a day, drag a period" ]
+                  else
+                    div [ testId "gs-filter-strip-dates", css [ Css.height (Css.px 13), Css.padding2 Css.zero (Css.px 4), Css.marginTop (Css.px 3), Css.fontSize (Css.px 10), Css.property "color" Colors.greyBlue500 ] ]
+                        [ drawingArea [] gapDates ]
+                , div
+                    [ css
+                        [ Css.displayFlex
+                        , Css.property "gap" "8px"
+                        , Css.marginTop (Css.px 4)
+                        , Css.fontSize (Css.px 11)
+                        , Css.property "color" Colors.greyBlue500
+                        , Css.whiteSpace Css.noWrap
+                        ]
+                    ]
+                    [ span [ testId "gs-filter-strip-first" ] [ text (footerDate first.period.from) ]
+                    , span [ css [ Css.flexGrow (Css.num 1), Css.textAlign Css.center ] ] [ Locale.text vc.locale "click a day, drag a period" ]
+                    , span [ testId "gs-filter-strip-last" ] [ text (footerDate last.period.until) ]
+                    ]
                 ]
 
         _ ->
             text ""
+
+
+{-| Rough width of a 10 px label, enough to keep dates apart.
+-}
+labelWidth : String -> Float
+labelWidth label =
+    toFloat (String.length label) * 5.4
+
+
+tipClass : String
+tipClass =
+    "gs-filter-strip-tip"
+
+
+{-| The strip's own tooltip, shown on hover at once (the browser's `title`
+is slow and often does not show). First line bold. It opens above the item,
+centred, but starts or ends at the item near the strip's edges.
+-}
+tooltip : Float -> List String -> Html Msg
+tooltip centre lines =
+    div
+        [ HA.class tipClass
+        , testId "gs-filter-strip-tip"
+        , css
+            [ Css.display Css.none
+            , Css.position Css.absolute
+            , Css.bottom (Css.calc (Css.pct 100) Css.plus (Css.px 6))
+            , if centre < 70 then
+                Css.left Css.zero
+
+              else if centre > stripWidth - 70 then
+                Css.right Css.zero
+
+              else
+                Css.batch [ Css.left (Css.pct 50), Css.transform (Css.translateX (Css.pct -50)) ]
+            , Css.zIndex (Css.int 10)
+            , Css.property "pointer-events" "none"
+            , Css.padding2 (Css.px 6) (Css.px 9)
+            , Css.borderRadius (Css.px 5)
+            , Css.property "background-color" Colors.greyBlue900
+            , Css.property "color" Colors.white
+            , Css.property "box-shadow" ("0 2px 8px " ++ Colors.greyShadow)
+            , Css.fontSize (Css.px 12)
+            , Css.lineHeight (Css.px 17)
+            , Css.whiteSpace Css.noWrap
+            ]
+        ]
+        (List.indexedMap
+            (\i line ->
+                div
+                    [ css
+                        (if i == 0 then
+                            [ Css.fontWeight (Css.int 500) ]
+
+                         else
+                            [ Css.property "color" Colors.greyBlue200 ]
+                        )
+                    ]
+                    [ text line ]
+            )
+            lines
+        )

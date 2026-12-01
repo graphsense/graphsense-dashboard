@@ -487,6 +487,7 @@ refreshHighlighting uc before model =
 
       else
         { model | highlighting = next, filterInputs = inputs }
+            |> dropHiddenFromSelection next.filter
     , notice
     )
 
@@ -529,36 +530,74 @@ searchHighlight model =
         base
 
 
-{-| Addresses a filter greys instead of hiding: annotated and selected ones
-(starting points are handled by the filter itself).
+{-| Addresses a filter greys instead of hiding: annotated ones (starting
+points are handled by the filter itself). A selection protects nothing: a
+selected node the filters hide leaves the selection instead, see
+`dropHiddenFromSelection`.
 -}
 protectedFromFilter : Model -> Set Id
 protectedFromFilter model =
-    let
-        selected =
-            case model.selection of
-                SelectedAddress id ->
-                    [ id ]
-
-                MultiSelect opts ->
-                    List.filterMap
-                        (\o ->
-                            case o of
-                                MSelectedAddress id ->
-                                    Just id
-
-                                MSelectedTx _ ->
-                                    Nothing
-                        )
-                        opts
-
-                _ ->
-                    []
-    in
     Annotations.toList model.annotations
         |> List.map Tuple.first
-        |> (++) selected
         |> Set.fromList
+
+
+{-| Takes what the filters hide out of the selection, so no details panel or
+selection toolbar points at something that is not on the graph.
+-}
+dropHiddenFromSelection : GraphFilter.Result -> Model -> Model
+dropHiddenFromSelection hidden model =
+    let
+        isHidden o =
+            case o of
+                MSelectedAddress a ->
+                    Set.member a hidden.hiddenAddresses
+
+                MSelectedTx t ->
+                    Set.member t hidden.hiddenTxs
+
+        unselectOne o nw =
+            case o of
+                MSelectedAddress a ->
+                    unselectAddress a nw
+
+                MSelectedTx t ->
+                    Network.updateTx t (s_selected False) nw
+
+        clear =
+            unselect model |> Tuple.first
+    in
+    case model.selection of
+        SelectedAddress a ->
+            if isHidden (MSelectedAddress a) then
+                clear
+
+            else
+                model
+
+        SelectedTx t ->
+            if isHidden (MSelectedTx t) then
+                clear
+
+            else
+                model
+
+        MultiSelect opts ->
+            case List.partition isHidden opts of
+                ( [], _ ) ->
+                    model
+
+                ( _, [] ) ->
+                    clear
+
+                ( gone, kept ) ->
+                    { model
+                        | selection = MultiSelect kept
+                        , network = List.foldl unselectOne model.network gone
+                    }
+
+        _ ->
+            model
 
 
 searchContext : Model -> OnGraphSearchUpdate.Context

@@ -63,10 +63,45 @@ suite =
                     |> expectTime DateRange (Just (days 12 20))
         , test "moving over the strip without pressing picks nothing" <|
             \_ -> run [ UserEnteredStripBucket (days 12 12) ] |> expectTime AnyTime Nothing
-        , test "leaving the strip ends a drag" <|
+        , test "a press picks its bar at once, a release off the strip keeps it" <|
             \_ ->
-                run [ UserPressedStripBucket (days 12 12), UserLeftStrip, UserEnteredStripBucket (days 15 15) ]
-                    |> expectTime AnyTime Nothing
+                run [ UserPressedStripBucket (days 10 10), UserReleasedOffStrip ]
+                    |> Expect.all
+                        [ expectTime OneDay (Just (days 10 10))
+                        , .stripDrag >> Expect.equal Nothing
+                        ]
+        , test "leaving the strip does not end a drag" <|
+            \_ ->
+                run [ UserPressedStripBucket (days 12 12), UserLeftStrip Nothing, UserEnteredStripBucket (days 15 15) ]
+                    |> expectTime DateRange (Just (days 12 15))
+        , test "leaving past the strip's end reaches that end, and a release anywhere keeps it" <|
+            \_ ->
+                run [ UserPressedStripBucket (days 12 12), UserEnteredStripBucket (days 14 14), UserLeftStrip (Just (days 20 20)), UserReleasedOffStrip ]
+                    |> Expect.all
+                        [ expectTime DateRange (Just (days 12 20))
+                        , .stripDrag >> Expect.equal Nothing
+                        ]
+        , test "over a fold the drag reaches the bar on its near side, either way" <|
+            \_ ->
+                Expect.all
+                    [ \_ ->
+                        run [ UserPressedStripBucket (days 10 10), UserEnteredStripFold (days 12 12) (days 40 40) ]
+                            |> expectTime DateRange (Just (days 10 12))
+                    , \_ ->
+                        run [ UserPressedStripBucket (days 50 50), UserEnteredStripFold (days 12 12) (days 40 40) ]
+                            |> expectTime DateRange (Just (days 40 50))
+                    ]
+                    ()
+        , test "a fold next to the bar it started on picks only that bar" <|
+            \_ ->
+                run [ UserPressedStripBucket (days 12 12), UserEnteredStripFold (days 12 12) (days 40 40) ]
+                    |> expectTime OneDay (Just (days 12 12))
+        , test "back on the bar it started on, only that bar is picked" <|
+            \_ ->
+                run [ UserPressedStripBucket (days 10 10), UserEnteredStripBucket (days 15 15), UserEnteredStripBucket (days 10 10) ]
+                    |> expectTime OneDay (Just (days 10 10))
+        , test "leaving the strip without a drag picks nothing" <|
+            \_ -> run [ UserLeftStrip (Just (days 20 20)) ] |> expectTime AnyTime Nothing
         , test "one day keeps the first day of a range" <|
             \_ ->
                 run [ UserChangedFrom "1970-01-11", UserChangedUntil "1970-01-21", UserChoseTimeMode OneDay ]
