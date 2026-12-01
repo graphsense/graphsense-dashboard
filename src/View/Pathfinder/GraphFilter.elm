@@ -1,4 +1,4 @@
-module View.Pathfinder.GraphFilter exposing (popover, statusRow, timeSection, toolbarButton)
+module View.Pathfinder.GraphFilter exposing (assetsSection, popover, statusRow, timeSection, toolbarButton)
 
 {-| The on-graph filter UI: the toolbar button, its popover and the row of
 active-filter chips above the graph.
@@ -96,9 +96,6 @@ popover vc model hc =
 
         below =
             GraphFilter.countBelowLimit vc.preferredFiatCurrency model.config.tracingMode f.limit model.network
-
-        assets =
-            GraphFilter.assetsOnGraph model.config.tracingMode model.network
     in
     div
         [ testId "gs-graph-filter"
@@ -167,30 +164,7 @@ popover vc model hc =
                         [ link vc (Locale.string vc.locale "Change limit") (msg GraphFilterMsg.UserClickedChangeLimit) ]
                 ]
             , timeSection vc model
-            , div []
-                [ div [ css [ Css.fontWeight (Css.int 600), Css.marginBottom (Css.px 8) ] ] [ Locale.text vc.locale "Assets" ]
-                , if List.isEmpty assets then
-                    div [ css [ Css.property "color" Colors.greyBlue500 ] ] [ Locale.text vc.locale "No transfers on the graph yet" ]
-
-                  else
-                    div []
-                        [ div [ css [ Css.displayFlex, Css.flexWrap Css.wrap, Css.alignItems Css.center, Css.property "gap" "4px" ] ]
-                            (List.map
-                                (\asset ->
-                                    optionChip (String.toUpper asset)
-                                        (not (Set.member asset f.excludedAssets))
-                                        (msg (GraphFilterMsg.UserToggledAsset asset))
-                                )
-                                assets
-                            )
-                        , if Dict.isEmpty model.network.conversions then
-                            text ""
-
-                          else
-                            div [ css [ Css.property "color" Colors.greyBlue500, Css.fontSize (Css.px 11), Css.marginTop (Css.px 6) ] ]
-                                [ Locale.text vc.locale "A swap stays on the graph as long as one of its two assets is shown." ]
-                        ]
-                ]
+            , assetsSection vc model
             ]
         , div
             [ css
@@ -443,6 +417,51 @@ maxBars =
     120
 
 
+{-| The assets on the graph, to show or hide: none yet, one (nothing to
+choose: a sentence, Adva 2026-12-01), or a chip per asset. Exposed only so
+scenario tests can render it: the popover is a hovercard.
+-}
+assetsSection : View.Config -> Pathfinder.Model -> Html Msg
+assetsSection vc model =
+    let
+        f =
+            model.graphFilter
+
+        assets =
+            GraphFilter.assetsOnGraph model.config.tracingMode model.network
+    in
+    div []
+        [ div [ css [ Css.fontWeight (Css.int 600), Css.marginBottom (Css.px 8) ] ] [ Locale.text vc.locale "Assets" ]
+        , if List.isEmpty assets then
+            div [ css [ Css.property "color" Colors.greyBlue500 ] ] [ Locale.text vc.locale "No transfers on the graph yet" ]
+
+          else if List.length assets == 1 && Set.isEmpty f.excludedAssets then
+            -- nothing to choose from (Adva, 2026-12-01); a lone asset
+            -- that is hidden keeps its chip, so it can be shown again
+            div [ testId "gs-filter-assets-only", css [ Css.property "color" Colors.greyBlue500 ] ]
+                [ Locale.interpolated vc.locale "Only {0} on the graph" (List.map String.toUpper assets) |> text ]
+
+          else
+            div []
+                [ div [ css [ Css.displayFlex, Css.flexWrap Css.wrap, Css.alignItems Css.center, Css.property "gap" "4px" ] ]
+                    (List.map
+                        (\asset ->
+                            optionChip (String.toUpper asset)
+                                (not (Set.member asset f.excludedAssets))
+                                (msg (GraphFilterMsg.UserToggledAsset asset))
+                        )
+                        assets
+                    )
+                , if Dict.isEmpty model.network.conversions then
+                    text ""
+
+                  else
+                    div [ css [ Css.property "color" Colors.greyBlue500, Css.fontSize (Css.px 11), Css.marginTop (Css.px 6) ] ]
+                        [ Locale.text vc.locale "A swap stays on the graph as long as one of its two assets is shown." ]
+                ]
+        ]
+
+
 timeSection : View.Config -> Pathfinder.Model -> Html Msg
 timeSection vc model =
     let
@@ -516,7 +535,7 @@ timeSection vc model =
 
                     -- above the date fields: they appear when a drag starts,
                     -- and must not push the strip away from the pointer
-                    , activityStrip vc f.period (f.stripDrag /= Nothing) buckets
+                    , activityStrip vc f buckets
                     , case f.timeMode of
                         AnyTime ->
                             text ""
@@ -714,9 +733,27 @@ least 3 px, so small days stay visible next to a big one). Press a bar to pick
 it, drag to pick a period. Bars outside the picked period are light. Hovering
 a bar or a fold shows its details at once (not while dragging).
 -}
-activityStrip : View.Config -> Maybe Period -> Bool -> List Bucket -> Html Msg
-activityStrip vc period dragging buckets =
+activityStrip : View.Config -> GraphFilter.Model -> List Bucket -> Html Msg
+activityStrip vc f buckets =
     let
+        period =
+            f.period
+
+        dragging =
+            f.stripDrag /= Nothing
+
+        -- the bar a click would pick: outlined, with its tooltip (also over
+        -- an empty slot next to it)
+        target =
+            if dragging then
+                Nothing
+
+            else
+                f.stripHover
+
+        clears =
+            GraphFilter.stripClickClears f
+
         top =
             buckets |> List.map .count |> List.maximum |> Maybe.withDefault 0
 
@@ -728,8 +765,8 @@ activityStrip vc period dragging buckets =
                 Nothing ->
                     True
 
-        mouse event toMsg b =
-            stopPropagationOn event (Json.Decode.succeed ( msg (toMsg b.period), True ))
+        mouse event toMsg slot =
+            stopPropagationOn event (Json.Decode.succeed ( msg (toMsg slot), True ))
 
         layout =
             stripLayout buckets
@@ -745,8 +782,8 @@ activityStrip vc period dragging buckets =
         -- long cases are dated by month, as the day would not fit
         long =
             case ( List.head buckets, List.reverse buckets |> List.head ) of
-                ( Just f, Just l ) ->
-                    Time.posixToMillis l.period.until - Time.posixToMillis f.period.from > 300 * dayMillis
+                ( Just fst, Just l ) ->
+                    Time.posixToMillis l.period.until - Time.posixToMillis fst.period.from > 300 * dayMillis
 
                 _ ->
                     False
@@ -754,12 +791,12 @@ activityStrip vc period dragging buckets =
         date format =
             Locale.timestampWithFormat format vc.locale
 
-        tip p lines =
+        tip shown p lines =
             if dragging then
                 text ""
 
             else
-                tooltip (p.x + p.w / 2) lines
+                tooltip shown (p.x + p.w / 2) lines
 
         place p attrs =
             div
@@ -769,16 +806,60 @@ activityStrip vc period dragging buckets =
                     , Css.bottom Css.zero
                     , Css.left (Css.px p.x)
                     , Css.width (Css.px p.w)
-                    , Css.hover [ Css.Global.descendants [ Css.Global.class tipClass [ Css.display Css.block ] ] ]
                     ]
                     :: attrs
                 )
+
+        -- the bars, by their centre: what a slot's click and drag snap to
+        bars =
+            layout.items
+                |> List.filterMap
+                    (\p ->
+                        case p.item of
+                            BarItem b ->
+                                if b.count > 0 then
+                                    Just ( p.x + p.w / 2, b.period )
+
+                                else
+                                    Nothing
+
+                            FoldItem _ _ _ ->
+                                Nothing
+                    )
+
+        slotOf p b =
+            let
+                centre =
+                    p.x + p.w / 2
+
+                from =
+                    Time.posixToMillis b.period.from
+            in
+            { period = b.period
+            , nearest =
+                bars
+                    |> List.sortBy (\( c, _ ) -> abs (c - centre))
+                    |> List.head
+                    |> Maybe.map Tuple.second
+            , atOrAfter =
+                bars
+                    |> List.filter (\( _, bp ) -> Time.posixToMillis bp.from >= from)
+                    |> List.head
+                    |> Maybe.map Tuple.second
+            , atOrBefore =
+                bars
+                    |> List.filter (\( _, bp ) -> Time.posixToMillis bp.from <= from)
+                    |> List.reverse
+                    |> List.head
+                    |> Maybe.map Tuple.second
+            }
 
         view p =
             case p.item of
                 FoldItem days before after ->
                     place p
                         [ testId "gs-filter-strip-gap"
+                        , css [ Css.hover [ Css.Global.descendants [ Css.Global.class tipClass [ Css.display Css.block ] ] ] ]
                         , stopPropagationOn "mouseenter" (Json.Decode.succeed ( msg (GraphFilterMsg.UserEnteredStripFold before.period after.period), True ))
                         ]
                         [ div
@@ -799,18 +880,21 @@ activityStrip vc period dragging buckets =
                                 ]
                             ]
                             []
-                        , tip p [ gapLength vc days ]
+                        , tip False p [ gapLength vc days ]
                         ]
 
                 BarItem b ->
+                    let
+                        slot =
+                            slotOf p b
+                    in
                     place p
                         [ testId "gs-filter-strip-bar"
-                        , mouse "mousedown" GraphFilterMsg.UserPressedStripBucket b
-                        , mouse "mouseenter" GraphFilterMsg.UserEnteredStripBucket b
-                        , mouse "mouseup" GraphFilterMsg.UserReleasedStripBucket b
+                        , mouse "mousedown" GraphFilterMsg.UserPressedStripBucket slot
+                        , mouse "mouseenter" GraphFilterMsg.UserEnteredStripBucket slot
+                        , mouse "mouseup" GraphFilterMsg.UserReleasedStripBucket slot
                         , css
-                            [ Css.cursor Css.pointer
-                            , Css.property "background-color" <|
+                            [ Css.property "background-color" <|
                                 if period /= Nothing && inPeriod b then
                                     Colors.blue50
 
@@ -818,7 +902,29 @@ activityStrip vc period dragging buckets =
                                     "transparent"
                             ]
                         ]
-                        [ if b.count > 0 && top > 0 then
+                        [ -- behind the bar: the bar a click would pick
+                          if target == Just b.period && not clears then
+                            div
+                                [ testId "gs-filter-strip-target"
+                                , css
+                                    [ Css.position Css.absolute
+                                    , Css.top (Css.px 0.75)
+                                    , Css.bottom (Css.px 0.75)
+                                    , Css.left (Css.px -1.5)
+                                    , Css.width (Css.px (max 4 (p.w - space + 3)))
+                                    , Css.boxSizing Css.borderBox
+                                    , Css.borderRadius (Css.px 2)
+                                    , Css.border3 (Css.px 1.5) Css.solid Css.transparent
+                                    , Css.property "border-color" Colors.blue400
+                                    , Css.property "background-color" Colors.blue50
+                                    , Css.property "pointer-events" "none"
+                                    ]
+                                ]
+                                []
+
+                          else
+                            text ""
+                        , if b.count > 0 && top > 0 then
                             div
                                 [ css
                                     [ Css.position Css.absolute
@@ -839,7 +945,8 @@ activityStrip vc period dragging buckets =
 
                           else
                             text ""
-                        , tip p
+                        , tip (target == Just b.period && b.count > 0)
+                            p
                             [ if Time.posixToMillis b.period.until - Time.posixToMillis b.period.from < dayMillis then
                                 date "d MMM yyyy" b.period.from
 
@@ -857,9 +964,21 @@ activityStrip vc period dragging buckets =
                             ]
                         ]
 
-        -- a thin line under each stretch of activity, so an empty day
-        -- reads as no bar rather than as a hole
-        baseline ( from, until ) =
+        -- from the first slot to the end of the last, folds included
+        extent =
+            case ( List.head layout.items, List.reverse layout.items |> List.head ) of
+                ( Just l, Just r ) ->
+                    Just ( l.x, r.x + r.w )
+
+                _ ->
+                    Nothing
+
+        -- a thin line under the whole strip, through the folds too, so an
+        -- empty day reads as no bar rather than as a hole
+        baseline =
+            Maybe.map baselineAt >> Maybe.map List.singleton >> Maybe.withDefault []
+
+        baselineAt ( from, until ) =
             div
                 [ css
                     [ Css.position Css.absolute
@@ -923,10 +1042,10 @@ activityStrip vc period dragging buckets =
             case ( List.head buckets, List.reverse buckets |> List.head, List.reverse layout.items |> List.head ) of
                 ( Just l, Just r, Just end ) ->
                     if x <= 4 + (List.head layout.items |> Maybe.map .x |> Maybe.withDefault 0) then
-                        Just l.period
+                        Just (GraphFilter.barSlot l.period)
 
                     else if x >= 4 + end.x + end.w then
-                        Just r.period
+                        Just (GraphFilter.barSlot r.period)
 
                     else
                         Nothing
@@ -949,9 +1068,12 @@ activityStrip vc period dragging buckets =
                         , Css.borderRadius (Css.px 4)
                         , Css.property "background-color" Colors.greyBlue20
                         , Css.property "user-select" "none"
+
+                        -- a drag picks a period (Adva, 2026-12-01)
+                        , Css.property "cursor" "ew-resize"
                         ]
                     ]
-                    [ drawingArea [] (List.map baseline layout.runs ++ List.map view layout.items) ]
+                    [ drawingArea [] (baseline extent ++ List.map view layout.items) ]
                 , if List.isEmpty gapDates then
                     text ""
 
@@ -970,11 +1092,14 @@ activityStrip vc period dragging buckets =
                     ]
                     [ span [ testId "gs-filter-strip-first" ] [ text (footerDate first.period.from) ]
                     , span [ css [ Css.flexGrow (Css.num 1), Css.textAlign Css.center ] ]
-                        [ if period == Nothing then
-                            Locale.text vc.locale "click a day, drag a period"
+                        [ if clears then
+                            Locale.text vc.locale "click to clear"
+
+                          else if f.timeMode == OneDay then
+                            Locale.text vc.locale "click a day"
 
                           else
-                            Locale.text vc.locale "click to clear"
+                            Locale.text vc.locale "drag to pick a period"
                         ]
                     , span [ testId "gs-filter-strip-last" ] [ text (footerDate last.period.until) ]
                     ]
@@ -1020,13 +1145,17 @@ tipClass =
 is slow and often does not show). First line bold. It opens above the item,
 centred, but starts or ends at the item near the strip's edges.
 -}
-tooltip : Float -> List String -> Html Msg
-tooltip centre lines =
+tooltip : Bool -> Float -> List String -> Html Msg
+tooltip shown centre lines =
     div
         [ HA.class tipClass
         , testId "gs-filter-strip-tip"
         , css
-            [ Css.display Css.none
+            [ if shown then
+                Css.display Css.block
+
+              else
+                Css.display Css.none
             , Css.position Css.absolute
             , Css.bottom (Css.calc (Css.pct 100) Css.plus (Css.px 6))
             , if centre < 70 then

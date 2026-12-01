@@ -16,7 +16,7 @@ import Html.Styled
 import Json.Decode
 import Model.Graph.Transform as Transform
 import Model.Notification as Notification
-import Model.Pathfinder.GraphFilter exposing (Period)
+import Model.Pathfinder.GraphFilter as GraphFilter exposing (Period)
 import Model.Pathfinder.Highlighting as Highlighting
 import Model.Pathfinder.Id exposing (Id)
 import Model.Pathfinder.Overview as Overview
@@ -179,6 +179,23 @@ popover : App -> Query.Single Msg
 popover =
     App.model
         >> View.Pathfinder.GraphFilter.timeSection Env.viewConfig
+        >> Html.Styled.toUnstyled
+        >> Query.fromHtml
+
+
+{-| A graph with one transfer per asset in `assets`.
+-}
+withAssets : List String -> App
+withAssets assets =
+    App.init
+        |> App.mapModel (s_network (networkOf [ "a", "b" ] (assets |> List.indexedMap (\i a -> accountTx ("t" ++ a) "a" "b" a (usd 1) (day i)))))
+        |> App.step NoOp
+
+
+assetsSection : App -> Query.Single Msg
+assetsSection =
+    App.model
+        >> View.Pathfinder.GraphFilter.assetsSection Env.viewConfig
         >> Html.Styled.toUnstyled
         >> Query.fromHtml
 
@@ -433,6 +450,31 @@ suite =
                         |> Query.find [ byTestId "gs-toolbar-filter" ]
                         |> Event.simulate Event.click
                         |> Event.expect (GraphFilterMsg GraphFilterMsg.UserClickedToggleFilter)
+            , describe "the assets section"
+                [ test "without transfers it says so" <|
+                    \_ -> withAssets [] |> assetsSection |> Query.has [ Selector.text "No transfers on the graph yet" ]
+                , test "with one asset there is nothing to choose: a sentence, no chip" <|
+                    \_ ->
+                        withAssets [ "eth" ]
+                            |> assetsSection
+                            |> Expect.all
+                                [ Query.has [ byTestId "gs-filter-assets-only", Selector.text "Only ETH on the graph" ]
+                                , Query.findAll [ byTestId "gs-filter-asset" ] >> Query.count (Expect.equal 0)
+                                ]
+                , test "a lone asset that is hidden keeps its chip, so it can be shown again" <|
+                    \_ ->
+                        withAssets [ "eth" ]
+                            |> filter (GraphFilterMsg.UserToggledAsset "eth")
+                            |> assetsSection
+                            |> Query.findAll [ byTestId "gs-filter-asset" ]
+                            |> Query.count (Expect.equal 1)
+                , test "with several assets, a chip each" <|
+                    \_ ->
+                        withAssets [ "eth", "usdt" ]
+                            |> assetsSection
+                            |> Query.findAll [ byTestId "gs-filter-asset" ]
+                            |> Query.count (Expect.equal 2)
+                ]
             , test "toggling opens the popover, toggling again closes it" <|
                 \_ ->
                     graph
@@ -520,7 +562,7 @@ suite =
                 , test "no tooltips while a period is dragged" <|
                     \_ ->
                         graph
-                            |> filter (GraphFilterMsg.UserPressedStripBucket (Period (Time.millisToPosix (day 10 * 1000)) (Time.millisToPosix (day 11 * 1000 - 1))))
+                            |> filter (GraphFilterMsg.UserPressedStripBucket (GraphFilter.barSlot (Period (Time.millisToPosix (day 10 * 1000)) (Time.millisToPosix (day 11 * 1000 - 1)))))
                             |> popover
                             |> tipTexts
                             |> Query.count (Expect.equal 0)
@@ -532,11 +574,39 @@ suite =
                                 [ Query.find [ byTestId "gs-filter-strip-first" ] >> Query.has [ Selector.text "11 Jan 1970" ]
                                 , Query.find [ byTestId "gs-filter-strip-last" ] >> Query.has [ Selector.text "21 Jan 1970" ]
                                 ]
-                , test "the hint says a click clears a picked period" <|
+                , test "an empty day on the strip points to its nearest bar and to the bars around it" <|
+                    \_ ->
+                        -- transfers on days 10 and 14: slot 1 is day 11, empty
+                        transfersOn [ 10, 14 ]
+                            |> popover
+                            |> Query.findAll [ byTestId "gs-filter-strip-bar" ]
+                            |> Query.index 1
+                            |> Event.simulate Event.mouseEnter
+                            |> Event.toResult
+                            |> Result.map
+                                (\m ->
+                                    case m of
+                                        GraphFilterMsg (GraphFilterMsg.UserEnteredStripBucket slot) ->
+                                            [ slot.nearest, slot.atOrBefore, slot.atOrAfter ]
+                                                |> List.map (Maybe.map (.from >> Time.posixToMillis))
+
+                                        _ ->
+                                            []
+                                )
+                            |> Expect.equal (Ok ([ 10, 10, 14 ] |> List.map (\d -> Just (day d * 1000))))
+                , test "hovering an empty day outlines the bar a click would pick" <|
+                    \_ ->
+                        transfersOn [ 10, 14 ]
+                            |> filter (GraphFilterMsg.UserEnteredStripBucket (GraphFilter.barSlot (Period (Time.millisToPosix (day 10 * 1000)) (Time.millisToPosix (day 11 * 1000 - 1)))))
+                            |> popover
+                            |> Query.findAll [ byTestId "gs-filter-strip-target" ]
+                            |> Query.count (Expect.equal 1)
+                , test "the hint: drag to pick a period, click a day with one day, click to clear with a range" <|
                     \_ ->
                         Expect.all
-                            [ popover >> Query.has [ Selector.text "click a day, drag a period" ]
-                            , filter (GraphFilterMsg.UserChangedDay "1970-01-11") >> popover >> Query.has [ Selector.text "click to clear" ]
+                            [ popover >> Query.has [ Selector.text "drag to pick a period" ]
+                            , filter (GraphFilterMsg.UserChangedDay "1970-01-11") >> popover >> Query.has [ Selector.text "click a day" ]
+                            , filter (GraphFilterMsg.UserChangedFrom "1970-01-11") >> filter (GraphFilterMsg.UserChangedUntil "1970-01-21") >> popover >> Query.has [ Selector.text "click to clear" ]
                             ]
                             graph
                 , test "bars at their widest: the shortest fold opens until the strip is full" <|

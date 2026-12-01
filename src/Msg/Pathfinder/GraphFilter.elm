@@ -1,6 +1,6 @@
 module Msg.Pathfinder.GraphFilter exposing (Msg(..))
 
-import Model.Pathfinder.GraphFilter exposing (Period, TimeMode)
+import Model.Pathfinder.GraphFilter exposing (Period, StripSlot, TimeMode)
 
 
 type Msg
@@ -22,11 +22,11 @@ type Msg
       -- a fold carries the buckets on both sides; leaving the strip past
       -- one of its ends carries the bucket at that end; a release anywhere
       -- else ends a drag too
-    | UserPressedStripBucket Period
-    | UserEnteredStripBucket Period
+    | UserPressedStripBucket StripSlot
+    | UserEnteredStripBucket StripSlot
     | UserEnteredStripFold Period Period
-    | UserReleasedStripBucket Period
-    | UserLeftStrip (Maybe Period)
+    | UserReleasedStripBucket StripSlot
+    | UserLeftStrip (Maybe StripSlot)
     | UserReleasedOffStrip
     | UserToggledShowHidden
     | UserClickedReset
