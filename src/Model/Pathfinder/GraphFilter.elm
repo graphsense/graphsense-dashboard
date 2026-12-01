@@ -3,6 +3,7 @@ module Model.Pathfinder.GraphFilter exposing
     , init, isActive, activeCount, emptyResult
     , apply, inputs, txFiatValue, assetsOnGraph, countBelowLimit
     , dayBounds, fromDateString, toDateString, activity
+    , StripSlot, barSlot, stripClickClears
     )
 
 {-| On-graph filters of the Pathfinder: hide transfers by value (fiat), time
@@ -77,11 +78,45 @@ type alias Model =
     -- the limit editor in the popover is open; not a filter
     , editingLimit : Bool
 
-    -- a press or drag on the activity strip: the bucket it started on, and
-    -- whether it was pressed while a period was picked and has not moved
-    -- since (released like that, it clears the period); not a filter
-    , stripDrag : Maybe { anchor : Period, clears : Bool }
+    -- a press or drag on the activity strip: the slot it started on,
+    -- whether it was pressed while a period was dragged and has not moved
+    -- since (released like that, it clears the period), and the time filter
+    -- before the press (a drag over no bars goes back to it); not a filter
+    , stripDrag : Maybe { anchor : StripSlot, clears : Bool, before : ( TimeMode, Maybe Period ) }
+
+    -- the bar a click on the strip would pick, outlined; not a filter
+    , stripHover : Maybe Period
     }
+
+
+{-| A slot of the activity strip (a day, or a week or month on long cases)
+and the bars around it: only bars, never an empty slot, can be picked
+(Adva, 2026-12-01). `nearest` is what a click picks, `atOrAfter` and
+`atOrBefore` where a drag from or to here snaps. A slot with a bar has
+itself in all three.
+-}
+type alias StripSlot =
+    { period : Period
+    , nearest : Maybe Period
+    , atOrAfter : Maybe Period
+    , atOrBefore : Maybe Period
+    }
+
+
+{-| With a dragged period (or one typed as a range), a click on the strip
+clears it; with none or one day, a click picks a bar (as in Adva's
+prototype).
+-}
+stripClickClears : Model -> Bool
+stripClickClears model =
+    model.timeMode == DateRange && model.period /= Nothing
+
+
+{-| The slot of a bar.
+-}
+barSlot : Period -> StripSlot
+barSlot p =
+    { period = p, nearest = Just p, atOrAfter = Just p, atOrBefore = Just p }
 
 
 {-| How the period is picked; the period itself is what filters.
@@ -118,6 +153,7 @@ init =
     , showHiddenGrey = False
     , editingLimit = False
     , stripDrag = Nothing
+    , stripHover = Nothing
     }
 
 
