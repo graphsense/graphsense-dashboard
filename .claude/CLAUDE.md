@@ -159,6 +159,9 @@ Plugins live in `plugins/` (often symlinks to external repos). Each plugin can h
 
 Plugins hook into the app through `src/PluginInterface/` interfaces (View, Update, Effects, Routes).
 
+- A plugin needs a `lang/` directory (even with no strings yet): `tools/generate.js` reads it unconditionally and fails without it.
+- Address side-panel header buttons (`addressSidePanelHeaderWithPriority`) are sorted by priority, highest first; a negative priority puts a button last. They are hidden on lite networks unless the plugin sets `addressSidePanelHeaderOnLiteNetworks = True`.
+
 Plugin folders have their own Git repositories.
 
 ### Plugins vs. dead-code detection
@@ -238,7 +241,9 @@ still contains some, inherited from component names in the Figma file.
 
 ### i18n
 
-Translation files in `lang/*.yaml` (en, de, es, it). Plugin translations in `plugins/*/lang/`. Synchronized with `tools/harmonize_lang_files.py`.
+Translation files in `lang/*.yaml` (en, de, es, it, ro). Plugin translations in `plugins/*/lang/`. Synchronized with `tools/harmonize_lang_files.py`.
+
+`tools/check_lang.mjs` only sees direct `Locale.string` / `Locale.interpolated` calls. Text passed through a helper (a local `loc vc "..."` wrapper, or a record setter such as `Rs.s_text "..."` that a view translates later) is invisible to it: after adding UI text that way, grep for those calls and add the de/es/it/ro entries by hand. When editing lang files with a script, never read and write the same file in one expression (`open(p, 'w').write(open(p).read() ...)`): opening for writing truncates the file first and empties it.
 
 ## Testing
 
@@ -354,6 +359,10 @@ A round-trip test that compares an encoder against its own decoder passes even w
 - `.env` — `VITE_GS_REST_URL` (required), optional service endpoints
 - `vite.config.mjs` — Dev server on port 3000, public dir is `generated/public`
 - Elm packages cached in `elm_packages/` (via `ELM_HOME` override)
+
+## Git worktrees
+
+Linked plugins are relative symlinks (`plugins/<Name> -> ../../<plugin-repo>`), so a worktree only finds them when it is a sibling directory of the main checkout (e.g. `../graphsense-dashboard-<topic>`), not a nested one. A new worktree needs its own `.env` (copy it), its own `elm_packages/` and `node_modules/` (`npm install`, then a first `make` fetches the patched packages), and another vite port if a dev server already runs on 3000.
 
 ## Pre-commit Hooks
 
