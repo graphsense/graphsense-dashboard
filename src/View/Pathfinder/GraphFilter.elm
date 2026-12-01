@@ -736,11 +736,18 @@ a bar or a fold shows its details at once (not while dragging).
 activityStrip : View.Config -> GraphFilter.Model -> List Bucket -> Html Msg
 activityStrip vc f buckets =
     let
-        period =
-            f.period
-
         dragging =
             f.stripDrag /= Nothing
+
+        -- while dragging, the range the drag would apply (design notes
+        -- 2026-12-01: shown while dragging, applied on release)
+        period =
+            case f.stripDrag |> Maybe.andThen .range of
+                Just range ->
+                    Just range
+
+                Nothing ->
+                    f.period
 
         -- the bar a click would pick: outlined, with its tooltip (also over
         -- an empty slot next to it)
@@ -765,8 +772,25 @@ activityStrip vc f buckets =
                 Nothing ->
                     True
 
-        mouse event toMsg slot =
-            stopPropagationOn event (Json.Decode.succeed ( msg (toMsg slot), True ))
+        -- the left and right half of a slot or fold, each with the edge on
+        -- its side: where a drag from or to there snaps
+        halves w left right =
+            [ ( 0, left ), ( w / 2, right ) ]
+                |> List.map
+                    (\( x, point ) ->
+                        div
+                            [ css
+                                [ Css.position Css.absolute
+                                , Css.top Css.zero
+                                , Css.bottom Css.zero
+                                , Css.left (Css.px x)
+                                , Css.width (Css.px (w / 2))
+                                ]
+                            , stopPropagationOn "mousedown" (Json.Decode.succeed ( msg (GraphFilterMsg.UserPressedStrip barPeriods point), True ))
+                            , stopPropagationOn "mouseenter" (Json.Decode.succeed ( msg (GraphFilterMsg.UserEnteredStrip point), True ))
+                            ]
+                            []
+                    )
 
         layout =
             stripLayout buckets
@@ -827,42 +851,111 @@ activityStrip vc f buckets =
                                 Nothing
                     )
 
-        slotOf p b =
-            let
-                centre =
-                    p.x + p.w / 2
+        barPeriods =
+            List.map Tuple.second bars
 
-                from =
+        nearestTo p =
+            bars
+                |> List.sortBy (\( c, _ ) -> abs (c - (p.x + p.w / 2)))
+                |> List.head
+                |> Maybe.map Tuple.second
+
+        -- where a slot or fold starts and ends: the end of one is the start
+        -- of the next, in milliseconds
+        startOf p =
+            case p.item of
+                BarItem b ->
                     Time.posixToMillis b.period.from
-            in
-            { period = b.period
-            , nearest =
-                bars
-                    |> List.sortBy (\( c, _ ) -> abs (c - centre))
-                    |> List.head
-                    |> Maybe.map Tuple.second
-            , atOrAfter =
-                bars
-                    |> List.filter (\( _, bp ) -> Time.posixToMillis bp.from >= from)
-                    |> List.head
-                    |> Maybe.map Tuple.second
-            , atOrBefore =
-                bars
-                    |> List.filter (\( _, bp ) -> Time.posixToMillis bp.from <= from)
-                    |> List.reverse
-                    |> List.head
-                    |> Maybe.map Tuple.second
+
+                FoldItem _ before _ ->
+                    Time.posixToMillis before.period.until + 1
+
+        endOf p =
+            case p.item of
+                BarItem b ->
+                    Time.posixToMillis b.period.until + 1
+
+                FoldItem _ _ after ->
+                    Time.posixToMillis after.period.from
+
+        pointAt p edge =
+            { nearest = nearestTo p
+            , edge = Time.millisToPosix edge
+            , slot = { from = Time.millisToPosix (startOf p), until = Time.millisToPosix (endOf p - 1) }
             }
+
+        -- the x of a moment on the strip: within a slot in proportion, in a
+        -- fold on its nearer side, before or after the strip at its ends
+        xOf t =
+            let
+                go items =
+                    case items of
+                        p :: rest ->
+                            if t <= endOf p || List.isEmpty rest then
+                                case p.item of
+                                    FoldItem _ _ _ ->
+                                        if t - startOf p < endOf p - t then
+                                            p.x
+
+                                        else
+                                            p.x + p.w
+
+                                    BarItem _ ->
+                                        p.x + p.w * (toFloat (t - startOf p) / toFloat (max 1 (endOf p - startOf p)) |> clamp 0 1)
+
+                            else
+                                go rest
+
+                        [] ->
+                            0
+            in
+            go layout.items
+
+        -- the picked range: a light fill behind the bars and a blue line at
+        -- each end (design notes 2026-12-01)
+        ( rangeFill, rangeEdges ) =
+            case period of
+                Just r ->
+                    let
+                        x0 =
+                            xOf (Time.posixToMillis r.from)
+
+                        x1 =
+                            xOf (Time.posixToMillis r.until + 1)
+
+                        box attrs x w =
+                            div
+                                [ css
+                                    ([ Css.position Css.absolute
+                                     , Css.top Css.zero
+                                     , Css.bottom Css.zero
+                                     , Css.left (Css.px x)
+                                     , Css.width (Css.px w)
+                                     , Css.property "pointer-events" "none"
+                                     ]
+                                        ++ attrs
+                                    )
+                                ]
+                                []
+
+                        edge x =
+                            box [ Css.property "background-color" Colors.blue500 ] (x - 1) 2
+                    in
+                    ( [ box [ Css.property "background-color" Colors.blue50 ] x0 (max 2 (x1 - x0)) ]
+                    , [ div [ testId "gs-filter-strip-range" ] [ edge x0, edge x1 ] ]
+                    )
+
+                Nothing ->
+                    ( [], [] )
 
         view p =
             case p.item of
-                FoldItem days before after ->
+                FoldItem days _ _ ->
                     place p
                         [ testId "gs-filter-strip-gap"
                         , css [ Css.hover [ Css.Global.descendants [ Css.Global.class tipClass [ Css.display Css.block ] ] ] ]
-                        , stopPropagationOn "mouseenter" (Json.Decode.succeed ( msg (GraphFilterMsg.UserEnteredStripFold before.period after.period), True ))
                         ]
-                        [ div
+                        ([ div
                             [ css
                                 [ Css.position Css.absolute
                                 , Css.top (Css.px 1)
@@ -880,30 +973,16 @@ activityStrip vc f buckets =
                                 ]
                             ]
                             []
-                        , tip False p [ gapLength vc days ]
-                        ]
+                         , tip False p [ gapLength vc days ]
+                         ]
+                            ++ halves p.w (pointAt p (startOf p)) (pointAt p (endOf p))
+                        )
 
                 BarItem b ->
-                    let
-                        slot =
-                            slotOf p b
-                    in
                     place p
-                        [ testId "gs-filter-strip-bar"
-                        , mouse "mousedown" GraphFilterMsg.UserPressedStripBucket slot
-                        , mouse "mouseenter" GraphFilterMsg.UserEnteredStripBucket slot
-                        , mouse "mouseup" GraphFilterMsg.UserReleasedStripBucket slot
-                        , css
-                            [ Css.property "background-color" <|
-                                if period /= Nothing && inPeriod b then
-                                    Colors.blue50
-
-                                else
-                                    "transparent"
-                            ]
-                        ]
-                        [ -- behind the bar: the bar a click would pick
-                          if target == Just b.period && not clears then
+                        [ testId "gs-filter-strip-bar" ]
+                        ([ -- behind the bar: the bar a click would pick
+                           if target == Just b.period && not clears then
                             div
                                 [ testId "gs-filter-strip-target"
                                 , css
@@ -922,9 +1001,9 @@ activityStrip vc f buckets =
                                 ]
                                 []
 
-                          else
+                           else
                             text ""
-                        , if b.count > 0 && top > 0 then
+                         , if b.count > 0 && top > 0 then
                             div
                                 [ css
                                     [ Css.position Css.absolute
@@ -943,9 +1022,9 @@ activityStrip vc f buckets =
                                 ]
                                 []
 
-                          else
+                           else
                             text ""
-                        , tip (target == Just b.period && b.count > 0)
+                         , tip (target == Just b.period && b.count > 0)
                             p
                             [ if Time.posixToMillis b.period.until - Time.posixToMillis b.period.from < dayMillis then
                                 date "d MMM yyyy" b.period.from
@@ -962,7 +1041,9 @@ activityStrip vc f buckets =
                                 n ->
                                     Locale.interpolated vc.locale "{0} transfers" [ String.fromInt n ]
                             ]
-                        ]
+                         ]
+                            ++ halves p.w (pointAt p (startOf p)) (pointAt p (endOf p))
+                        )
 
         -- from the first slot to the end of the last, folds included
         extent =
@@ -1039,13 +1120,13 @@ activityStrip vc f buckets =
         -- left edge, so with its 4 px padding): past the first or last bar,
         -- the drag reaches that end
         pastEnd x =
-            case ( List.head buckets, List.reverse buckets |> List.head, List.reverse layout.items |> List.head ) of
-                ( Just l, Just r, Just end ) ->
-                    if x <= 4 + (List.head layout.items |> Maybe.map .x |> Maybe.withDefault 0) then
-                        Just (GraphFilter.barSlot l.period)
+            case ( List.head layout.items, List.reverse layout.items |> List.head ) of
+                ( Just l, Just r ) ->
+                    if x <= 4 + l.x then
+                        Just (pointAt l (startOf l))
 
-                    else if x >= 4 + end.x + end.w then
-                        Just (GraphFilter.barSlot r.period)
+                    else if x >= 4 + r.x + r.w then
+                        Just (pointAt r (endOf r))
 
                     else
                         Nothing
@@ -1073,7 +1154,7 @@ activityStrip vc f buckets =
                         , Css.property "cursor" "ew-resize"
                         ]
                     ]
-                    [ drawingArea [] (baseline extent ++ List.map view layout.items) ]
+                    [ drawingArea [] (rangeFill ++ baseline extent ++ List.map view layout.items ++ rangeEdges) ]
                 , if List.isEmpty gapDates then
                     text ""
 

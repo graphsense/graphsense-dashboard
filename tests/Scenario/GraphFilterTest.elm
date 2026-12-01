@@ -114,7 +114,7 @@ isHiddenNotice : Effect.Pathfinder.Effect -> Bool
 isHiddenNotice eff =
     case eff of
         Effect.Pathfinder.ShowNotificationEffect (Notification.Info data) ->
-            String.contains "hidden by the filters" data.message
+            data.title == Just "1 new transaction is hidden" || data.title == Just "{0} new transactions are hidden"
 
         _ ->
             False
@@ -142,6 +142,17 @@ openCtrlF q =
 lookOf : String -> App -> Maybe Highlight
 lookOf a app =
     Highlighting.forNode (App.model app).highlighting (addr a)
+
+
+{-| The left half of day `d` on the strip, as if it held a bar.
+-}
+dayPoint : Int -> GraphFilter.StripPoint
+dayPoint d =
+    let
+        p =
+            Period (Time.millisToPosix (day d * 1000)) (Time.millisToPosix (day (d + 1) * 1000 - 1))
+    in
+    { nearest = Just p, edge = p.from, slot = p }
 
 
 filter : GraphFilterMsg.Msg -> App -> App
@@ -382,6 +393,24 @@ suite =
                                 |> App.navigate (Route.txRoute { network = "btc", txHash = txHashOf tx })
                                 |> answerTx tx
                                 |> App.expectEffect "a hidden-by-filters notice" isHiddenNotice
+            , test "with only the value filter on, the notice points to it" <|
+                \_ ->
+                    withTxFixture <|
+                        \tx ->
+                            tinyOnEverything
+                                |> App.navigate (Route.txRoute { network = "btc", txHash = txHashOf tx })
+                                |> answerTx tx
+                                |> App.expectEffect "a notice pointing to the value filter"
+                                    (\eff ->
+                                        isHiddenNotice eff
+                                            && (case eff of
+                                                    Effect.Pathfinder.ShowNotificationEffect (Notification.Info data) ->
+                                                        data.message == "Check the value filter."
+
+                                                    _ ->
+                                                        False
+                                               )
+                                    )
             , test "no notice without a filter" <|
                 \_ ->
                     withTxFixture <|
@@ -562,7 +591,7 @@ suite =
                 , test "no tooltips while a period is dragged" <|
                     \_ ->
                         graph
-                            |> filter (GraphFilterMsg.UserPressedStripBucket (GraphFilter.barSlot (Period (Time.millisToPosix (day 10 * 1000)) (Time.millisToPosix (day 11 * 1000 - 1)))))
+                            |> filter (GraphFilterMsg.UserPressedStrip [] (dayPoint 10))
                             |> popover
                             |> tipTexts
                             |> Query.count (Expect.equal 0)
@@ -574,33 +603,53 @@ suite =
                                 [ Query.find [ byTestId "gs-filter-strip-first" ] >> Query.has [ Selector.text "11 Jan 1970" ]
                                 , Query.find [ byTestId "gs-filter-strip-last" ] >> Query.has [ Selector.text "21 Jan 1970" ]
                                 ]
-                , test "an empty day on the strip points to its nearest bar and to the bars around it" <|
+                , test "the halves of an empty day snap to its edges and click its nearest bar" <|
                     \_ ->
                         -- transfers on days 10 and 14: slot 1 is day 11, empty
-                        transfersOn [ 10, 14 ]
-                            |> popover
-                            |> Query.findAll [ byTestId "gs-filter-strip-bar" ]
-                            |> Query.index 1
-                            |> Event.simulate Event.mouseEnter
-                            |> Event.toResult
-                            |> Result.map
-                                (\m ->
-                                    case m of
-                                        GraphFilterMsg (GraphFilterMsg.UserEnteredStripBucket slot) ->
-                                            [ slot.nearest, slot.atOrBefore, slot.atOrAfter ]
-                                                |> List.map (Maybe.map (.from >> Time.posixToMillis))
+                        let
+                            half i =
+                                transfersOn [ 10, 14 ]
+                                    |> popover
+                                    |> Query.findAll [ byTestId "gs-filter-strip-bar" ]
+                                    |> Query.index 1
+                                    |> Query.children []
+                                    |> Query.index i
+                                    |> Event.simulate Event.mouseEnter
+                                    |> Event.toResult
+                                    |> Result.map
+                                        (\m ->
+                                            case m of
+                                                GraphFilterMsg (GraphFilterMsg.UserEnteredStrip point) ->
+                                                    [ point.nearest |> Maybe.map (.from >> Time.posixToMillis), Just (Time.posixToMillis point.edge) ]
 
-                                        _ ->
-                                            []
-                                )
-                            |> Expect.equal (Ok ([ 10, 10, 14 ] |> List.map (\d -> Just (day d * 1000))))
+                                                _ ->
+                                                    []
+                                        )
+                        in
+                        Expect.all
+                            [ \_ -> half -2 |> Expect.equal (Ok [ Just (day 10 * 1000), Just (day 11 * 1000) ])
+                            , \_ -> half -1 |> Expect.equal (Ok [ Just (day 10 * 1000), Just (day 12 * 1000) ])
+                            ]
+                            ()
                 , test "hovering an empty day outlines the bar a click would pick" <|
                     \_ ->
                         transfersOn [ 10, 14 ]
-                            |> filter (GraphFilterMsg.UserEnteredStripBucket (GraphFilter.barSlot (Period (Time.millisToPosix (day 10 * 1000)) (Time.millisToPosix (day 11 * 1000 - 1)))))
+                            |> filter (GraphFilterMsg.UserEnteredStrip (dayPoint 10))
                             |> popover
                             |> Query.findAll [ byTestId "gs-filter-strip-target" ]
                             |> Query.count (Expect.equal 1)
+                , test "the picked range has a blue line at each end, also while dragging" <|
+                    \_ ->
+                        Expect.all
+                            [ popover >> Query.findAll [ byTestId "gs-filter-strip-range" ] >> Query.count (Expect.equal 0)
+                            , filter (GraphFilterMsg.UserChangedDay "1970-01-11") >> popover >> Query.findAll [ byTestId "gs-filter-strip-range" ] >> Query.count (Expect.equal 1)
+                            , filter (GraphFilterMsg.UserPressedStrip [] (dayPoint 10))
+                                >> filter (GraphFilterMsg.UserEnteredStrip (dayPoint 12))
+                                >> popover
+                                >> Query.findAll [ byTestId "gs-filter-strip-range" ]
+                                >> Query.count (Expect.equal 1)
+                            ]
+                            graph
                 , test "the hint: drag to pick a period, click a day with one day, click to clear with a range" <|
                     \_ ->
                         Expect.all

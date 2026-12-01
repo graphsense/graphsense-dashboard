@@ -190,7 +190,7 @@ subscriptions model =
       else
         -- a drag on the activity strip ends wherever the button comes up;
         -- a release on a bar stops there and never gets here
-        Browser.Events.onMouseUp (Decode.succeed (GraphFilterMsg GraphFilterMsg.UserReleasedOffStrip))
+        Browser.Events.onMouseUp (Decode.succeed (GraphFilterMsg GraphFilterMsg.UserReleasedStrip))
     , Transform.subscriptions AnimationFrameDeltaForTransform model.transform
 
     -- All shortcuts are handled here; for those with a browser default (Ctrl+F,
