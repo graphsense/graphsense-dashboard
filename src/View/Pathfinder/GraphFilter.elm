@@ -452,8 +452,31 @@ timeSection vc model =
         zone =
             vc.locale.zone
 
+        activityWith unfold =
+            GraphFilter.activity vc.preferredFiatCurrency zone maxBars unfold model.config.tracingMode f model.network
+
+        foldCount =
+            List.filterMap .gapBefore >> List.length
+
+        daily =
+            List.all (\b -> Time.posixToMillis b.period.until - Time.posixToMillis b.period.from < dayMillis)
+
+        -- bars at the 12 px cap leave width unused: open the shortest fold
+        -- again, as long as the strip still fits in day bars (design notes
+        -- of 2026-12-01); what width is left goes to the folds
+        unfolded unfold bs =
+            let
+                next =
+                    activityWith (unfold + 1)
+            in
+            if (stripLayout bs).capped && foldCount next < foldCount bs && daily next && (stripLayout next).fits then
+                unfolded (unfold + 1) next
+
+            else
+                bs
+
         buckets =
-            GraphFilter.activity vc.preferredFiatCurrency zone maxBars model.config.tracingMode f model.network
+            unfolded 0 (activityWith 0)
 
         modeChip label mode =
             optionChip label (f.timeMode == mode) (msg (GraphFilterMsg.UserChoseTimeMode mode))
@@ -599,7 +622,7 @@ bar gets a slot of the same width, the drawing width shared out, but between
 2 and 12 px. Bars at the 12 px cap are centred instead of stretched. When the
 slots would not fit at 2 px, the folds shrink to their minimum first.
 -}
-stripLayout : List Bucket -> { items : List Placed, runs : List ( Float, Float ), slot : Float }
+stripLayout : List Bucket -> { items : List Placed, runs : List ( Float, Float ), slot : Float, capped : Bool, fits : Bool }
 stripLayout buckets =
     let
         slots =
@@ -614,9 +637,24 @@ stripLayout buckets =
         ( fullFolds, fullSlot ) =
             fit foldWidth
 
+        -- the bars would be wider than 12 px: they stay at 12, and the
+        -- folds share the rest of the width, keeping their size order
+        capped =
+            fullSlot > 12
+
+        spread =
+            if capped && not (List.isEmpty folds) then
+                (stripWidth - 12 * slots) / List.sum (List.map fullFolds folds)
+
+            else
+                1
+
         ( foldW, slot ) =
-            if fullSlot >= 2 then
-                ( fullFolds, min 12 fullSlot )
+            if capped then
+                ( fullFolds >> (*) spread, 12 )
+
+            else if fullSlot >= 2 then
+                ( fullFolds, fullSlot )
 
             else
                 fit (always (foldWidth 1))
@@ -663,7 +701,12 @@ stripLayout buckets =
         ( _, placed, runEdges ) =
             List.foldl place ( offset, [], [] ) buckets
     in
-    { items = List.reverse placed, runs = List.reverse runEdges, slot = slot }
+    { items = List.reverse placed
+    , runs = List.reverse runEdges
+    , slot = slot
+    , capped = capped
+    , fits = fullSlot >= 2
+    }
 
 
 {-| Transfers per bar, height relative to the busiest bar (square root, at
@@ -756,7 +799,7 @@ activityStrip vc period dragging buckets =
                                 ]
                             ]
                             []
-                        , tip p [ Locale.durationToStringWithPrecision vc.locale 1 (days * dayMillis) ]
+                        , tip p [ gapLength vc days ]
                         ]
 
                 BarItem b ->
@@ -871,13 +914,7 @@ activityStrip vc period dragging buckets =
                 |> List.reverse
 
         footerDate =
-            date
-                (if long then
-                    "d MMM yyyy"
-
-                 else
-                    "d MMM"
-                )
+            date "d MMM yyyy"
 
         -- where the pointer left the strip (`offsetX`, from the strip's
         -- left edge, so with its 4 px padding): past the first or last bar,
@@ -932,13 +969,39 @@ activityStrip vc period dragging buckets =
                         ]
                     ]
                     [ span [ testId "gs-filter-strip-first" ] [ text (footerDate first.period.from) ]
-                    , span [ css [ Css.flexGrow (Css.num 1), Css.textAlign Css.center ] ] [ Locale.text vc.locale "click a day, drag a period" ]
+                    , span [ css [ Css.flexGrow (Css.num 1), Css.textAlign Css.center ] ]
+                        [ if period == Nothing then
+                            Locale.text vc.locale "click a day, drag a period"
+
+                          else
+                            Locale.text vc.locale "click to clear"
+                        ]
                     , span [ testId "gs-filter-strip-last" ] [ text (footerDate last.period.until) ]
                     ]
                 ]
 
         _ ->
             text ""
+
+
+{-| The length of a fold, rounded to the nearest unit (4.9 months reads
+"5 months"). Folds are at least four weeks long, so the units are always
+plural.
+-}
+gapLength : View.Config -> Int -> String
+gapLength vc days =
+    let
+        in_ per unit =
+            String.fromInt (round (toFloat days / per)) ++ " " ++ unit
+    in
+    if days < 60 then
+        in_ 7 (Locale.string vc.locale "weeks")
+
+    else if days < 730 then
+        in_ 30.44 (Locale.string vc.locale "months")
+
+    else
+        in_ 365.25 (Locale.string vc.locale "years")
 
 
 {-| Rough width of a 10 px label, enough to keep dates apart.

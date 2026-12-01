@@ -183,14 +183,26 @@ popover =
         >> Query.fromHtml
 
 
-{-| One transfer on each of days 0, 40, 80 and 120: three folded quiet
-stretches, close enough on the strip that the middle date would overlap.
+{-| A graph with one transfer on each of `days`.
+-}
+transfersOn : List Int -> App
+transfersOn days =
+    App.init
+        |> App.mapModel (s_network (networkOf [ "a", "b" ] (days |> List.map (\d -> accountTx ("t" ++ String.fromInt d) "a" "b" "eth" (usd 1) (day d)))))
+        |> App.step NoOp
+
+
+{-| Three pauses of 200 days, then 100 days of daily transfers: the folds sit
+close together at the left, so their dates would overlap.
 -}
 bursts : App
 bursts =
-    App.init
-        |> App.mapModel (s_network (networkOf [ "a", "b" ] ([ 0, 40, 80, 120 ] |> List.map (\d -> accountTx ("t" ++ String.fromInt d) "a" "b" "eth" (usd 1) (day d)))))
-        |> App.step NoOp
+    transfersOn ([ 0, 201, 402 ] ++ List.range 603 702)
+
+
+gapCount : App -> Expectation
+gapCount =
+    popover >> Query.findAll [ byTestId "gs-filter-strip-gap" ] >> Query.count (Expect.equal 3)
 
 
 tipTexts : Query.Single Msg -> Query.Multiple Msg
@@ -512,14 +524,31 @@ suite =
                             |> popover
                             |> tipTexts
                             |> Query.count (Expect.equal 0)
-                , test "the first and last date sit under the strip's ends" <|
+                , test "the first and last date sit under the strip's ends, with the year" <|
                     \_ ->
                         graph
                             |> popover
                             |> Expect.all
-                                [ Query.find [ byTestId "gs-filter-strip-first" ] >> Query.has [ Selector.text "11 Jan" ]
-                                , Query.find [ byTestId "gs-filter-strip-last" ] >> Query.has [ Selector.text "21 Jan" ]
+                                [ Query.find [ byTestId "gs-filter-strip-first" ] >> Query.has [ Selector.text "11 Jan 1970" ]
+                                , Query.find [ byTestId "gs-filter-strip-last" ] >> Query.has [ Selector.text "21 Jan 1970" ]
                                 ]
+                , test "the hint says a click clears a picked period" <|
+                    \_ ->
+                        Expect.all
+                            [ popover >> Query.has [ Selector.text "click a day, drag a period" ]
+                            , filter (GraphFilterMsg.UserChangedDay "1970-01-11") >> popover >> Query.has [ Selector.text "click to clear" ]
+                            ]
+                            graph
+                , test "bars at their widest: the shortest fold opens until the strip is full" <|
+                    \_ ->
+                        -- three 39-day pauses: folded, four bars would leave the
+                        -- strip half empty; one fold open fills it with day bars
+                        transfersOn [ 0, 40, 80, 120 ]
+                            |> popover
+                            |> Query.findAll [ byTestId "gs-filter-strip-gap" ]
+                            |> Query.count (Expect.equal 2)
+                , test "folds stay when the days would not fit in day bars" <|
+                    \_ -> transfersOn [ 0, 200, 400, 600 ] |> gapCount
                 , test "a fold's tooltip is only its length" <|
                     \_ ->
                         bursts
@@ -527,15 +556,15 @@ suite =
                             |> Query.findAll [ byTestId "gs-filter-strip-gap" ]
                             |> Query.first
                             |> Query.find [ byTestId "gs-filter-strip-tip" ]
-                            |> Query.has [ Selector.text "1 month" ]
+                            |> Query.has [ Selector.text "7 months" ]
                 , test "each fold dates the first day after it, dropping a date that would overlap" <|
                     \_ ->
                         bursts
                             |> popover
                             |> Query.find [ byTestId "gs-filter-strip-dates" ]
                             |> Expect.all
-                                [ Query.has [ Selector.text "10 Feb", Selector.text "1 May" ]
-                                , Query.hasNot [ Selector.text "22 Mar" ]
+                                [ Query.has [ Selector.text "Jul 1970" ]
+                                , Query.hasNot [ Selector.text "Feb 1971" ]
                                 ]
                 ]
             ]

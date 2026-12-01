@@ -100,6 +100,21 @@ suite =
             \_ ->
                 run [ UserPressedStripBucket (days 10 10), UserEnteredStripBucket (days 15 15), UserEnteredStripBucket (days 10 10) ]
                     |> expectTime OneDay (Just (days 10 10))
+        , test "with a period picked, a click on the strip clears it" <|
+            \_ ->
+                run [ UserChangedDay "1970-01-11", UserPressedStripBucket (days 15 15), UserReleasedStripBucket (days 15 15) ]
+                    |> Expect.all
+                        [ expectTime AnyTime Nothing
+                        , .stripDrag >> Expect.equal Nothing
+                        ]
+        , test "with a period picked, a drag picks a new one" <|
+            \_ ->
+                run [ UserChangedDay "1970-01-11", UserPressedStripBucket (days 15 15), UserEnteredStripBucket (days 18 18), UserReleasedOffStrip ]
+                    |> expectTime DateRange (Just (days 15 18))
+        , test "with a period picked, a drag back to its start bar picks that bar" <|
+            \_ ->
+                run [ UserChangedDay "1970-01-11", UserPressedStripBucket (days 15 15), UserEnteredStripBucket (days 18 18), UserEnteredStripBucket (days 15 15), UserReleasedStripBucket (days 15 15) ]
+                    |> expectTime OneDay (Just (days 15 15))
         , test "leaving the strip without a drag picks nothing" <|
             \_ -> run [ UserLeftStrip (Just (days 20 20)) ] |> expectTime AnyTime Nothing
         , test "one day keeps the first day of a range" <|

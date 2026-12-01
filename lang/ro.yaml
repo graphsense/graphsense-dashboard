@@ -127,6 +127,7 @@ year: an
 years: ani
 month: lună
 months: luni
+weeks: săptămâni
 day: zi
 days: zile
 hour: oră
@@ -735,6 +736,7 @@ dark: "Întunecat"
 "Filters on · 1 edge hidden": "Filtre active · 1 muchie ascunsă"
 "Filters on · 1 edge greyed out": "Filtre active · 1 muchie gri"
 "click a day, drag a period": "clic pe o zi, trage o perioadă"
+"click to clear": "clic pentru a șterge"
 "The time filter works in the transaction view": "Filtrul de timp funcționează în vizualizarea tranzacțiilor"
 "Any time": "Oricând"
 "One day": "O zi"

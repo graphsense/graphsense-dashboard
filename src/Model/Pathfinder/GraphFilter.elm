@@ -77,8 +77,10 @@ type alias Model =
     -- the limit editor in the popover is open; not a filter
     , editingLimit : Bool
 
-    -- the bucket a drag on the activity strip started on; not a filter
-    , stripDrag : Maybe Period
+    -- a press or drag on the activity strip: the bucket it started on, and
+    -- whether it was pressed while a period was picked and has not moved
+    -- since (released like that, it clears the period); not a filter
+    , stripDrag : Maybe { anchor : Period, clears : Bool }
     }
 
 
@@ -600,13 +602,18 @@ As in the design prototype (v3):
 
   - A bar is a day, a week or 30 days: the shortest that leaves at most
     `maxBuckets` bars. Never less than a day, the filter has no hours.
-  - A quiet stretch of at least four weeks between transfers is folded (at
-    most the `maxFolds` longest), so the activity gets the width. The first
-    bar after a fold carries the fold's length in days in `gapBefore`.
+  - Which quiet stretches are folded (design notes of 2026-12-01): a pause
+    of at least four weeks that is also at least a quarter of the case's
+    span. When none is, but the pauses of four weeks or more together are
+    more than half the span, the longest of them are folded instead. At most
+    `maxFolds`, the longest. The first bar after a fold carries the fold's
+    length in days in `gapBefore`.
+  - `unfold` leaves that many of the shortest folds open again: the strip
+    asks for it when the bars would otherwise leave space unused.
 
 -}
-activity : String -> Time.Zone -> Int -> TracingMode -> Model -> Network -> List Bucket
-activity fiatCode zone maxBuckets mode model network =
+activity : String -> Time.Zone -> Int -> Int -> TracingMode -> Model -> Network -> List Bucket
+activity fiatCode zone maxBuckets unfold mode model network =
     let
         partners =
             swapPartnerAssets network
@@ -637,7 +644,7 @@ activity fiatCode zone maxBuckets mode model network =
                     (Dict.keys perDay |> List.maximum |> Maybe.withDefault 0) + 1
 
                 layouts =
-                    List.map (stripLayout perDay days) [ 1, 7, 30 ]
+                    List.map (stripLayout unfold perDay days) [ 1, 7, 30 ]
 
                 layout =
                     layouts
@@ -701,8 +708,8 @@ maxFolds =
 bar number), the folded stretches (bar before, bar after; both have
 transfers) and how many bars are left to draw.
 -}
-stripLayout : Dict Int Int -> Int -> Int -> { daysPerBar : Int, bins : Dict Int Int, folds : List ( Int, Int ), bars : Int }
-stripLayout perDay days daysPerBar =
+stripLayout : Int -> Dict Int Int -> Int -> Int -> { daysPerBar : Int, bins : Dict Int Int, folds : List ( Int, Int ), bars : Int }
+stripLayout unfold perDay days daysPerBar =
     let
         bins =
             Dict.foldl (\d v -> Dict.update (d // daysPerBar) (Maybe.withDefault 0 >> (+) v >> Just)) Dict.empty perDay
@@ -714,11 +721,30 @@ stripLayout perDay days daysPerBar =
         minEmpty =
             max 2 (ceiling (28 / toFloat daysPerBar))
 
-        folds =
+        quietDays ( a, b ) =
+            (b - a - 1) * daysPerBar
+
+        -- longest first
+        pauses =
             List.map2 Tuple.pair active (List.drop 1 active)
                 |> List.filter (\( a, b ) -> b - a - 1 >= minEmpty)
                 |> List.sortBy (\( a, b ) -> a - b)
+
+        long =
+            List.filter (\pause -> quietDays pause * 4 >= days) pauses
+
+        folds =
+            (if not (List.isEmpty long) then
+                long
+
+             else if List.sum (List.map quietDays pauses) * 2 > days then
+                pauses
+
+             else
+                []
+            )
                 |> List.take maxFolds
+                |> (\chosen -> List.take (List.length chosen - unfold) chosen)
                 |> List.sortBy Tuple.first
 
         binCount =

@@ -187,7 +187,7 @@ suite =
         , describe "activity strip"
             [ test "one bucket per day from the first transfer to the last, transfers per day" <|
                 \_ ->
-                    GraphFilter.activity "usd" Time.utc 60 TransactionTracingMode init chain
+                    GraphFilter.activity "usd" Time.utc 60 0 TransactionTracingMode init chain
                         |> (\buckets -> ( List.length buckets, List.map .count buckets |> List.filter ((<) 0) ))
                         |> Expect.equal ( 11, [ 1, 1 ] )
             , test "a bar counts transfers, not money" <|
@@ -197,14 +197,14 @@ suite =
                         , accountTx "x2" "a" "b" "eth" (usd 1) (day 1)
                         , accountTx "x3" "a" "b" "eth" (usd 1) (day 1)
                         ]
-                        |> GraphFilter.activity "usd" Time.utc 60 TransactionTracingMode init
+                        |> GraphFilter.activity "usd" Time.utc 60 0 TransactionTracingMode init
                         |> List.map .count
                         |> Expect.equal [ 1, 2 ]
             , test "too many days for the bars: a bar per week" <|
                 \_ ->
                     -- daily transfers for 30 days, at most 10 bars
                     networkOf [ "a", "b" ] (List.range 0 29 |> List.map (\i -> accountTx ("d" ++ String.fromInt i) "a" "b" "eth" (usd 1) (day i)))
-                        |> GraphFilter.activity "usd" Time.utc 10 TransactionTracingMode init
+                        |> GraphFilter.activity "usd" Time.utc 10 0 TransactionTracingMode init
                         |> (\buckets -> ( List.length buckets, List.map .count buckets |> List.sum, List.filterMap .gapBefore buckets ))
                         |> Expect.equal ( 5, 30, [] )
             , test "a long empty stretch is left out instead of squeezing the bars" <|
@@ -216,7 +216,7 @@ suite =
                         , accountTx "y1" "a" "b" "eth" (usd 30) (day 1826)
                         , accountTx "y2" "a" "b" "eth" (usd 40) (day 1828)
                         ]
-                        |> GraphFilter.activity "usd" Time.utc 60 TransactionTracingMode init
+                        |> GraphFilter.activity "usd" Time.utc 60 0 TransactionTracingMode init
                         |> List.map (\b -> ( b.count, b.gapBefore ))
                         |> Expect.equal [ ( 1, Nothing ), ( 1, Nothing ), ( 1, Just 1824 ), ( 0, Nothing ), ( 1, Nothing ) ]
             , test "the bars keep their real dates after a gap" <|
@@ -225,12 +225,12 @@ suite =
                         [ accountTx "x1" "a" "b" "eth" (usd 10) (day 0)
                         , accountTx "y1" "a" "b" "eth" (usd 30) (day 1826)
                         ]
-                        |> GraphFilter.activity "usd" Time.utc 60 TransactionTracingMode init
+                        |> GraphFilter.activity "usd" Time.utc 60 0 TransactionTracingMode init
                         |> List.map (.period >> .from >> Time.posixToMillis)
                         |> Expect.equal [ 0, day 1826 * 1000 ]
             , test "a quiet stretch under four weeks is not folded" <|
                 \_ ->
-                    GraphFilter.activity "usd" Time.utc 5 TransactionTracingMode init chain
+                    GraphFilter.activity "usd" Time.utc 5 0 TransactionTracingMode init chain
                         |> (\buckets -> ( List.length buckets, List.map .count buckets |> List.sum, List.filterMap .gapBefore buckets ))
                         |> Expect.equal ( 2, 2, [] )
             , test "four quiet weeks are folded, also in a short span" <|
@@ -239,7 +239,7 @@ suite =
                         [ accountTx "x1" "a" "b" "eth" (usd 10) (day 0)
                         , accountTx "y1" "a" "b" "eth" (usd 30) (day 29)
                         ]
-                        |> GraphFilter.activity "usd" Time.utc 60 TransactionTracingMode init
+                        |> GraphFilter.activity "usd" Time.utc 60 0 TransactionTracingMode init
                         |> List.map (\b -> ( b.count, b.gapBefore ))
                         |> Expect.equal [ ( 1, Nothing ), ( 1, Just 28 ) ]
             , test "27 quiet days stay bars" <|
@@ -248,30 +248,61 @@ suite =
                         [ accountTx "x1" "a" "b" "eth" (usd 10) (day 0)
                         , accountTx "y1" "a" "b" "eth" (usd 30) (day 28)
                         ]
-                        |> GraphFilter.activity "usd" Time.utc 60 TransactionTracingMode init
+                        |> GraphFilter.activity "usd" Time.utc 60 0 TransactionTracingMode init
                         |> List.length
                         |> Expect.equal 29
-            , test "at most the three longest quiet stretches are folded" <|
+            , test "only pauses of at least a quarter of the span are folded" <|
                 \_ ->
-                    -- quiet stretches of 39, 59, 99 and 49 days
+                    -- quiet stretches of 39, 59, 99 and 49 days in 251
                     networkOf [ "a", "b" ]
                         ([ 0, 40, 100, 200, 250 ] |> List.map (\d -> accountTx ("t" ++ String.fromInt d) "a" "b" "eth" (usd 1) (day d)))
-                        |> GraphFilter.activity "usd" Time.utc 120 TransactionTracingMode init
+                        |> GraphFilter.activity "usd" Time.utc 300 0 TransactionTracingMode init
                         |> List.filterMap .gapBefore
-                        |> Expect.equal [ 59, 99, 49 ]
+                        |> Expect.equal [ 99 ]
+            , test "a short pause next to a long one stays bars" <|
+                \_ ->
+                    -- 150 and 28 quiet days in 181 (design notes 2026-12-01)
+                    networkOf [ "a", "b" ]
+                        ([ 0, 151, 180 ] |> List.map (\d -> accountTx ("t" ++ String.fromInt d) "a" "b" "eth" (usd 1) (day d)))
+                        |> GraphFilter.activity "usd" Time.utc 120 0 TransactionTracingMode init
+                        |> List.filterMap .gapBefore
+                        |> Expect.equal [ 150 ]
+            , test "no long pause, but pauses over half the span: the three longest fold" <|
+                \_ ->
+                    -- quiet stretches of 29 to 34 days in 196, none a quarter
+                    networkOf [ "a", "b" ]
+                        ([ 0, 30, 61, 93, 126, 160, 195 ] |> List.map (\d -> accountTx ("t" ++ String.fromInt d) "a" "b" "eth" (usd 1) (day d)))
+                        |> GraphFilter.activity "usd" Time.utc 120 0 TransactionTracingMode init
+                        |> List.filterMap .gapBefore
+                        |> Expect.equal [ 32, 33, 34 ]
+            , test "pauses under half the span, none long: nothing folds" <|
+                \_ ->
+                    -- one 30-day pause in 200 days of daily transfers otherwise
+                    networkOf [ "a", "b" ]
+                        ((List.range 0 84 ++ List.range 116 199) |> List.map (\d -> accountTx ("t" ++ String.fromInt d) "a" "b" "eth" (usd 1) (day d)))
+                        |> GraphFilter.activity "usd" Time.utc 300 0 TransactionTracingMode init
+                        |> List.filterMap .gapBefore
+                        |> Expect.equal []
+            , test "unfold opens the shortest folds again" <|
+                \_ ->
+                    networkOf [ "a", "b" ]
+                        ([ 0, 30, 61, 93, 126, 160, 195 ] |> List.map (\d -> accountTx ("t" ++ String.fromInt d) "a" "b" "eth" (usd 1) (day d)))
+                        |> GraphFilter.activity "usd" Time.utc 300 2 TransactionTracingMode init
+                        |> List.filterMap .gapBefore
+                        |> Expect.equal [ 34 ]
             , test "transfers the other filters hide do not count" <|
                 \_ ->
-                    GraphFilter.activity "usd" Time.utc 60 TransactionTracingMode { init | excludedAssets = Set.singleton "usdt" } chain
+                    GraphFilter.activity "usd" Time.utc 60 0 TransactionTracingMode { init | excludedAssets = Set.singleton "usdt" } chain
                         |> List.map .count
                         |> Expect.equal [ 1 ]
             , test "the time filter itself does not shrink the strip" <|
                 \_ ->
-                    GraphFilter.activity "usd" Time.utc 60 TransactionTracingMode { init | period = period (day 15) (day 25) } chain
+                    GraphFilter.activity "usd" Time.utc 60 0 TransactionTracingMode { init | period = period (day 15) (day 25) } chain
                         |> List.length
                         |> Expect.equal 11
             , test "the aggregated mode has no strip" <|
                 \_ ->
-                    GraphFilter.activity "usd" Time.utc 60 AggregateTracingMode init chain
+                    GraphFilter.activity "usd" Time.utc 60 0 AggregateTracingMode init chain
                         |> Expect.equal []
             ]
         , describe "inputs (what the result depends on)"
