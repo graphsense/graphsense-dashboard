@@ -580,18 +580,18 @@ toDateString zone =
     Date.fromPosix zone >> Date.toIsoString
 
 
-{-| One bar of the activity strip: the fiat value moved in `period`.
+{-| One bar of the activity strip: the number of transfers in `period`.
 `gapBefore` is the number of days without transfers the strip leaves out
 right before this bar, see `activity`.
 -}
 type alias Bucket =
     { period : Period
-    , value : Float
+    , count : Int
     , gapBefore : Maybe Int
     }
 
 
-{-| Money moved on the graph per bar, for the activity strip: from the day of
+{-| Transfers on the graph per bar, for the activity strip: from the day of
 the first transfer to the day of the last. Only transfers that pass the asset
 and value filters count, so the strip shows what the time filter picks from.
 Empty in the aggregated mode, which has no times.
@@ -619,14 +619,9 @@ activity fiatCode zone maxBuckets mode model network =
                         assetPasses model partners tx
                             && valuePasses model (txFiatValue fiatCode tx)
                     )
-                |> List.map
-                    (\tx ->
-                        ( Tx.getRawTimestamp tx * 1000 |> Time.millisToPosix
-                        , txFiatValue fiatCode tx |> Maybe.withDefault 0
-                        )
-                    )
+                |> List.map (\tx -> Tx.getRawTimestamp tx * 1000 |> Time.millisToPosix)
     in
-    case ( mode, counted |> List.map (Tuple.first >> Time.posixToMillis) |> List.minimum ) of
+    case ( mode, counted |> List.map Time.posixToMillis |> List.minimum ) of
         ( TransactionTracingMode, Just first ) ->
             let
                 start =
@@ -635,7 +630,7 @@ activity fiatCode zone maxBuckets mode model network =
                 perDay =
                     counted
                         |> List.foldl
-                            (\( t, v ) -> Dict.update (Time.Extra.diff Time.Extra.Day zone start t) (Maybe.withDefault 0 >> (+) v >> Just))
+                            (\t -> Dict.update (Time.Extra.diff Time.Extra.Day zone start t) (Maybe.withDefault 0 >> (+) 1 >> Just))
                             Dict.empty
 
                 days =
@@ -683,7 +678,7 @@ activity fiatCode zone maxBuckets mode model network =
                                     { from = dayStart from
                                     , until = dayStart (until + 1) |> Time.posixToMillis |> (+) -1 |> Time.millisToPosix
                                     }
-                                , value = Dict.get i bins |> Maybe.withDefault 0
+                                , count = Dict.get i bins |> Maybe.withDefault 0
                                 , gapBefore = gapBefore i
                                 }
                             )
@@ -702,11 +697,11 @@ maxFolds =
     3
 
 
-{-| The strip with bars of `daysPerBar` days: the money per bar (`bins`, by
+{-| The strip with bars of `daysPerBar` days: the transfers per bar (`bins`, by
 bar number), the folded stretches (bar before, bar after; both have
 transfers) and how many bars are left to draw.
 -}
-stripLayout : Dict Int Float -> Int -> Int -> { daysPerBar : Int, bins : Dict Int Float, folds : List ( Int, Int ), bars : Int }
+stripLayout : Dict Int Int -> Int -> Int -> { daysPerBar : Int, bins : Dict Int Int, folds : List ( Int, Int ), bars : Int }
 stripLayout perDay days daysPerBar =
     let
         bins =

@@ -12,9 +12,11 @@ import Effect.Pathfinder
 import Expect exposing (Expectation)
 import Fixtures.Api as Fixture
 import Html.Attributes
+import Html.Styled
 import Json.Decode
 import Model.Graph.Transform as Transform
 import Model.Notification as Notification
+import Model.Pathfinder.GraphFilter exposing (Period)
 import Model.Pathfinder.Highlighting as Highlighting
 import Model.Pathfinder.Id exposing (Id)
 import Model.Pathfinder.Overview as Overview
@@ -29,12 +31,14 @@ import RecordSetter exposing (s_network, s_selection, s_x)
 import Route.Pathfinder as Route
 import Set
 import Support.App as App exposing (App)
-import Support.GraphFilterFixture exposing (accountTx, addr, chain, day, usd)
+import Support.Env as Env
+import Support.GraphFilterFixture exposing (accountTx, addr, chain, day, networkOf, usd)
 import Test exposing (Test, describe, test)
 import Test.Html.Event as Event
 import Test.Html.Query as Query
 import Test.Html.Selector as Selector exposing (Selector)
 import Time
+import View.Pathfinder.GraphFilter
 
 
 {-| a --(1000 $)--> b --(5 $)--> c, and d without transfers.
@@ -164,6 +168,33 @@ openHovercard =
 hiddenAddresses : App -> List Id
 hiddenAddresses =
     App.model >> .highlighting >> .filter >> .hiddenAddresses >> Set.toList
+
+
+{-| The time section of the filter popover. The popover itself is a
+hovercard, which renders only once the browser has measured its anchor, so
+the section is rendered on its own.
+-}
+popover : App -> Query.Single Msg
+popover =
+    App.model
+        >> View.Pathfinder.GraphFilter.timeSection Env.viewConfig
+        >> Html.Styled.toUnstyled
+        >> Query.fromHtml
+
+
+{-| One transfer on each of days 0, 40, 80 and 120: three folded quiet
+stretches, close enough on the strip that the middle date would overlap.
+-}
+bursts : App
+bursts =
+    App.init
+        |> App.mapModel (s_network (networkOf [ "a", "b" ] ([ 0, 40, 80, 120 ] |> List.map (\d -> accountTx ("t" ++ String.fromInt d) "a" "b" "eth" (usd 1) (day d)))))
+        |> App.step NoOp
+
+
+tipTexts : Query.Single Msg -> Query.Multiple Msg
+tipTexts =
+    Query.findAll [ byTestId "gs-filter-strip-tip" ]
 
 
 suite : Test
@@ -437,5 +468,56 @@ suite =
                         |> filter (GraphFilterMsg.UserToggledAsset "usdt")
                         |> filter GraphFilterMsg.UserClickedClearAssets
                         |> expectAddressNodes 4
+            , describe "the activity strip"
+                [ test "a bar's tooltip has its date and number of transfers, an empty day says so" <|
+                    \_ ->
+                        graph
+                            |> popover
+                            |> Query.find [ byTestId "gs-filter-strip" ]
+                            |> Expect.all
+                                [ tipTexts >> Query.count (Expect.equal 11)
+                                , Query.has [ Selector.text "11 Jan 1970", Selector.text "1 transfer" ]
+                                , Query.has [ Selector.text "12 Jan 1970", Selector.text "No transfers" ]
+                                , Query.hasNot [ Selector.text "USD" ]
+                                ]
+                , test "no browser tooltips on the bars" <|
+                    \_ ->
+                        graph
+                            |> popover
+                            |> Query.findAll [ byTestId "gs-filter-strip-bar", Selector.attribute (Html.Attributes.attribute "title" "") ]
+                            |> Query.count (Expect.equal 0)
+                , test "no tooltips while a period is dragged" <|
+                    \_ ->
+                        graph
+                            |> filter (GraphFilterMsg.UserPressedStripBucket (Period (Time.millisToPosix (day 10 * 1000)) (Time.millisToPosix (day 11 * 1000 - 1))))
+                            |> popover
+                            |> tipTexts
+                            |> Query.count (Expect.equal 0)
+                , test "the first and last date sit under the strip's ends" <|
+                    \_ ->
+                        graph
+                            |> popover
+                            |> Expect.all
+                                [ Query.find [ byTestId "gs-filter-strip-first" ] >> Query.has [ Selector.text "11 Jan" ]
+                                , Query.find [ byTestId "gs-filter-strip-last" ] >> Query.has [ Selector.text "21 Jan" ]
+                                ]
+                , test "a fold's tooltip is only its length" <|
+                    \_ ->
+                        bursts
+                            |> popover
+                            |> Query.findAll [ byTestId "gs-filter-strip-gap" ]
+                            |> Query.first
+                            |> Query.find [ byTestId "gs-filter-strip-tip" ]
+                            |> Query.has [ Selector.text "1 month" ]
+                , test "each fold dates the first day after it, dropping a date that would overlap" <|
+                    \_ ->
+                        bursts
+                            |> popover
+                            |> Query.find [ byTestId "gs-filter-strip-dates" ]
+                            |> Expect.all
+                                [ Query.has [ Selector.text "10 Feb", Selector.text "1 May" ]
+                                , Query.hasNot [ Selector.text "22 Mar" ]
+                                ]
+                ]
             ]
         ]
