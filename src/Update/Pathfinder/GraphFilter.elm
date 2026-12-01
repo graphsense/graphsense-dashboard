@@ -1,6 +1,6 @@
 module Update.Pathfinder.GraphFilter exposing (update)
 
-import Model.Pathfinder.GraphFilter as GraphFilter exposing (Model, Period, StripSlot, TimeMode(..))
+import Model.Pathfinder.GraphFilter as GraphFilter exposing (Model, Period, StripPoint, TimeMode(..))
 import Msg.Pathfinder.GraphFilter exposing (Msg(..))
 import Set
 import Time
@@ -113,55 +113,31 @@ update zone msg model =
                     )
                 |> Maybe.withDefault model
 
-        UserPressedStripBucket slot ->
-            let
-                pressed =
-                    { model | stripHover = Nothing }
-            in
-            if GraphFilter.stripClickClears model then
-                -- a click clears the dragged period, a drag picks a new one
-                pressed |> dragFrom model slot True
+        UserPressedStrip bars point ->
+            { model
+                | stripHover = Nothing
+                , stripDrag = Just { anchor = point, bars = bars, range = Nothing }
+            }
 
-            else
-                -- picks the nearest bar at once, so a release anywhere keeps it
-                pressed |> click zone slot |> dragFrom model slot False
-
-        UserEnteredStripBucket slot ->
+        UserEnteredStrip point ->
             case model.stripDrag of
-                Just _ ->
-                    dragTo zone slot model
+                Just drag ->
+                    { model | stripDrag = Just (dragTo point drag) }
 
                 Nothing ->
-                    { model | stripHover = slot.nearest }
-
-        UserEnteredStripFold before after ->
-            -- a fold has no transfers: the drag reaches the bar on the near
-            -- side of it, seen from where it started
-            case model.stripDrag of
-                Just { anchor } ->
-                    if Time.posixToMillis anchor.period.from <= Time.posixToMillis before.from then
-                        dragTo zone (GraphFilter.barSlot before) model
-
-                    else
-                        dragTo zone (GraphFilter.barSlot after) model
-
-                Nothing ->
-                    { model | stripHover = Nothing }
-
-        UserReleasedStripBucket slot ->
-            dragTo zone slot model |> release
+                    { model | stripHover = point.nearest }
 
         UserLeftStrip end ->
             -- the drag goes on; past an end of the strip it reaches that end
-            case end of
-                Just slot ->
-                    dragTo zone slot { model | stripHover = Nothing }
+            case ( model.stripDrag, end ) of
+                ( Just drag, Just point ) ->
+                    { model | stripDrag = Just (dragTo point drag), stripHover = Nothing }
 
-                Nothing ->
+                _ ->
                     { model | stripHover = Nothing }
 
-        UserReleasedOffStrip ->
-            release model
+        UserReleasedStrip ->
+            release zone model
 
         UserToggledShowHidden ->
             { model | showHiddenGrey = not model.showHiddenGrey }
@@ -194,96 +170,80 @@ span zone a b =
     }
 
 
-{-| Starts a press on `anchor`; `before` is the model before the press, whose
-time filter a drag over no bars goes back to.
+{-| The pointer is on `point` while the button is down: the range between
+the edge the press started at and this one (design notes 2026-12-01: each
+end snaps to the nearest slot edge while dragging). Back on the edge it
+started from, the slot under the pointer. Not applied until release.
 -}
-dragFrom : Model -> StripSlot -> Bool -> Model -> Model
-dragFrom before anchor clears model =
-    { model
-        | stripDrag =
-            Just
-                { anchor = anchor
-                , clears = clears
-                , before = ( before.timeMode, before.period )
-                }
-    }
+dragTo : StripPoint -> GraphFilter.StripDrag -> GraphFilter.StripDrag
+dragTo point drag =
+    if point == drag.anchor && drag.range == Nothing then
+        drag
+
+    else
+        let
+            a =
+                Time.posixToMillis drag.anchor.edge
+
+            b =
+                Time.posixToMillis point.edge
+        in
+        { drag
+            | range =
+                Just
+                    (if a == b then
+                        point.slot
+
+                     else
+                        { from = Time.millisToPosix (min a b)
+                        , until = Time.millisToPosix (max a b - 1)
+                        }
+                    )
+        }
 
 
-{-| The pointer is on `slot` while the button is down: from the first bar of
-the dragged range to its last (a drag snaps to bars); a range without bars
-goes back to the filter before the press. Back on the start slot, its
-nearest bar alone. A press that would clear the period does nothing until it
-moves.
+{-| The button comes up. A press that never moved is a click: it clears a
+dragged period, else picks the nearest bar. A drag applies exactly the range
+it showed, unless it holds no bar; then nothing changes.
 -}
-dragTo : Time.Zone -> StripSlot -> Model -> Model
-dragTo zone slot model =
+release : Time.Zone -> Model -> Model
+release zone model =
     case model.stripDrag of
         Just drag ->
-            if drag.anchor.period /= slot.period then
-                let
-                    ( first, last ) =
-                        if Time.posixToMillis drag.anchor.period.from <= Time.posixToMillis slot.period.from then
-                            ( drag.anchor, slot )
+            let
+                done =
+                    { model | stripDrag = Nothing }
+            in
+            case drag.range of
+                Nothing ->
+                    if GraphFilter.stripClickClears model then
+                        { done | timeMode = AnyTime, period = Nothing }
 
-                        else
-                            ( slot, drag.anchor )
+                    else
+                        click zone drag.anchor done
 
-                    moved =
-                        { drag | clears = False }
-                in
-                case ( first.atOrAfter, last.atOrBefore ) of
-                    ( Just from, Just until ) ->
-                        if Time.posixToMillis from.from <= Time.posixToMillis until.from then
-                            { model | timeMode = DateRange, period = Just (union from until), stripDrag = Just moved }
+                Just range ->
+                    if List.any (overlaps range) drag.bars then
+                        { done | timeMode = DateRange, period = Just range }
 
-                        else
-                            restore moved model
-
-                    _ ->
-                        restore moved model
-
-            else if drag.clears then
-                model
-
-            else
-                click zone drag.anchor model |> (\m -> { m | stripDrag = Just drag })
+                    else
+                        done
 
         Nothing ->
             model
 
 
-restore : { anchor : StripSlot, clears : Bool, before : ( TimeMode, Maybe Period ) } -> Model -> Model
-restore drag model =
-    { model
-        | timeMode = Tuple.first drag.before
-        , period = Tuple.second drag.before
-        , stripDrag = Just drag
-    }
-
-
-{-| The button comes up: a press that never moved while a period was picked
-clears it; anything else keeps what the drag picked.
--}
-release : Model -> Model
-release model =
-    case model.stripDrag of
-        Just { clears } ->
-            if clears then
-                { model | stripDrag = Nothing, timeMode = AnyTime, period = Nothing }
-
-            else
-                { model | stripDrag = Nothing }
-
-        Nothing ->
-            model
+overlaps : Period -> Period -> Bool
+overlaps a b =
+    Time.posixToMillis a.from <= Time.posixToMillis b.until && Time.posixToMillis b.from <= Time.posixToMillis a.until
 
 
 {-| A click on the strip picks the nearest bar: that day, or that week or
 month when a bar spans several days. Never an empty slot.
 -}
-click : Time.Zone -> StripSlot -> Model -> Model
-click zone slot model =
-    case slot.nearest of
+click : Time.Zone -> StripPoint -> Model -> Model
+click zone point model =
+    case point.nearest of
         Just bar ->
             { model
                 | timeMode =
@@ -297,28 +257,3 @@ click zone slot model =
 
         Nothing ->
             model
-
-
-union : Period -> Period -> Period
-union a b =
-    { from = minPosix a.from b.from
-    , until = maxPosix a.until b.until
-    }
-
-
-minPosix : Time.Posix -> Time.Posix -> Time.Posix
-minPosix a b =
-    if Time.posixToMillis a <= Time.posixToMillis b then
-        a
-
-    else
-        b
-
-
-maxPosix : Time.Posix -> Time.Posix -> Time.Posix
-maxPosix a b =
-    if Time.posixToMillis a >= Time.posixToMillis b then
-        a
-
-    else
-        b

@@ -466,13 +466,34 @@ refreshHighlighting uc before model =
                 []
 
             else
-                [ (if newlyHidden == 1 then
-                    Locale.string uc.locale "1 new transaction is hidden by the filters"
+                [ -- design notes 2026-12-01: the second line names the
+                  -- filter when only one is on
+                  (case ( model.graphFilter.hideTiny, model.graphFilter.period /= Nothing, not (Set.isEmpty model.graphFilter.excludedAssets) ) of
+                    ( False, True, False ) ->
+                        "Check the time filter."
 
-                   else
-                    Locale.interpolated uc.locale "{0} new transactions are hidden by the filters" [ String.fromInt newlyHidden ]
+                    ( True, False, False ) ->
+                        "Check the value filter."
+
+                    ( False, False, True ) ->
+                        "Check the asset filter."
+
+                    _ ->
+                        "Check your filters."
                   )
                     |> Notification.infoDefault
+                    |> Notification.map
+                        (s_title
+                            (Just
+                                (if newlyHidden == 1 then
+                                    "1 new transaction is hidden"
+
+                                 else
+                                    "{0} new transactions are hidden"
+                                )
+                            )
+                        )
+                    |> Notification.map (s_variables [ String.fromInt newlyHidden ])
                     |> Notification.map (s_isEphemeral True)
                     |> Notification.map (s_showClose False)
                     |> ShowNotificationEffect

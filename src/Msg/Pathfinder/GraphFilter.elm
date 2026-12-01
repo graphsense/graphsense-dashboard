@@ -1,6 +1,6 @@
 module Msg.Pathfinder.GraphFilter exposing (Msg(..))
 
-import Model.Pathfinder.GraphFilter exposing (Period, StripSlot, TimeMode)
+import Model.Pathfinder.GraphFilter exposing (Period, StripPoint, TimeMode)
 
 
 type Msg
@@ -18,15 +18,12 @@ type Msg
     | UserChangedDay String
     | UserChangedFrom String
     | UserChangedUntil String
-      -- the activity strip: press, drag over and release on its buckets;
-      -- a fold carries the buckets on both sides; leaving the strip past
-      -- one of its ends carries the bucket at that end; a release anywhere
-      -- else ends a drag too
-    | UserPressedStripBucket StripSlot
-    | UserEnteredStripBucket StripSlot
-    | UserEnteredStripFold Period Period
-    | UserReleasedStripBucket StripSlot
-    | UserLeftStrip (Maybe StripSlot)
-    | UserReleasedOffStrip
+      -- the activity strip: a press (with the strip's bars), the pointer
+      -- on a half slot or fold, leaving the strip (past one of its ends:
+      -- that end), and the release, anywhere
+    | UserPressedStrip (List Period) StripPoint
+    | UserEnteredStrip StripPoint
+    | UserLeftStrip (Maybe StripPoint)
+    | UserReleasedStrip
     | UserToggledShowHidden
     | UserClickedReset
