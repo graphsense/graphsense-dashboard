@@ -18,10 +18,15 @@ type Msg
     | UserChangedDay String
     | UserChangedFrom String
     | UserChangedUntil String
-      -- the activity strip: press, drag over and release on its buckets
+      -- the activity strip: press, drag over and release on its buckets;
+      -- a fold carries the buckets on both sides; leaving the strip past
+      -- one of its ends carries the bucket at that end; a release anywhere
+      -- else ends a drag too
     | UserPressedStripBucket Period
     | UserEnteredStripBucket Period
+    | UserEnteredStripFold Period Period
     | UserReleasedStripBucket Period
-    | UserLeftStrip
+    | UserLeftStrip (Maybe Period)
+    | UserReleasedOffStrip
     | UserToggledShowHidden
     | UserClickedReset

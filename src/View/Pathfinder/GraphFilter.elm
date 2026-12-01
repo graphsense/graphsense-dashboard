@@ -583,10 +583,10 @@ dayMillis =
 
 
 {-| What the strip draws, left to right, with its position in the drawing
-area. A fold carries the bucket right after it.
+area. A fold carries the buckets right before and after it.
 -}
 type StripItem
-    = FoldItem Int Bucket
+    = FoldItem Int Bucket Bucket
     | BarItem Bucket
 
 
@@ -631,14 +631,23 @@ stripLayout buckets =
         place b ( x, acc, runs ) =
             let
                 ( x1, withFold, runs1 ) =
-                    case b.gapBefore of
-                        Just days ->
+                    case ( b.gapBefore, acc ) of
+                        ( Just days, { item } :: _ ) ->
+                            let
+                                before =
+                                    case item of
+                                        BarItem p ->
+                                            p
+
+                                        FoldItem _ _ p ->
+                                            p
+                            in
                             ( x + foldW days
-                            , { x = x, w = foldW days, item = FoldItem days b } :: acc
+                            , { x = x, w = foldW days, item = FoldItem days before b } :: acc
                             , ( x + foldW days, x + foldW days ) :: runs
                             )
 
-                        Nothing ->
+                        _ ->
                             ( x, acc, runs )
             in
             ( x1 + slot
@@ -724,9 +733,11 @@ activityStrip vc period dragging buckets =
 
         view p =
             case p.item of
-                FoldItem days _ ->
+                FoldItem days before after ->
                     place p
-                        [ testId "gs-filter-strip-gap" ]
+                        [ testId "gs-filter-strip-gap"
+                        , stopPropagationOn "mouseenter" (Json.Decode.succeed ( msg (GraphFilterMsg.UserEnteredStripFold before.period after.period), True ))
+                        ]
                         [ div
                             [ css
                                 [ Css.position Css.absolute
@@ -826,7 +837,7 @@ activityStrip vc period dragging buckets =
                 |> List.foldl
                     (\p ( lastEnd, acc ) ->
                         case p.item of
-                            FoldItem _ after ->
+                            FoldItem _ _ after ->
                                 let
                                     label =
                                         date
@@ -868,6 +879,24 @@ activityStrip vc period dragging buckets =
                     "d MMM"
                 )
 
+        -- where the pointer left the strip (`offsetX`, from the strip's
+        -- left edge, so with its 4 px padding): past the first or last bar,
+        -- the drag reaches that end
+        pastEnd x =
+            case ( List.head buckets, List.reverse buckets |> List.head, List.reverse layout.items |> List.head ) of
+                ( Just l, Just r, Just end ) ->
+                    if x <= 4 + (List.head layout.items |> Maybe.map .x |> Maybe.withDefault 0) then
+                        Just l.period
+
+                    else if x >= 4 + end.x + end.w then
+                        Just r.period
+
+                    else
+                        Nothing
+
+                _ ->
+                    Nothing
+
         drawingArea attrs =
             div (css [ Css.position Css.relative, Css.width (Css.px stripWidth), Css.height (Css.pct 100) ] :: attrs)
     in
@@ -876,7 +905,7 @@ activityStrip vc period dragging buckets =
             div []
                 [ div
                     [ testId "gs-filter-strip"
-                    , stopPropagationOn "mouseleave" (Json.Decode.succeed ( msg GraphFilterMsg.UserLeftStrip, True ))
+                    , stopPropagationOn "mouseleave" (Json.Decode.map (\x -> ( msg (GraphFilterMsg.UserLeftStrip (pastEnd x)), True )) (Json.Decode.field "offsetX" Json.Decode.float))
                     , css
                         [ Css.height (Css.px 32)
                         , Css.padding2 Css.zero (Css.px 4)
