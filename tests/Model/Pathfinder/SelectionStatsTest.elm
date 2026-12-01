@@ -1,4 +1,4 @@
-module Model.Pathfinder.SelectionStatsTest exposing (suite)
+module Model.Pathfinder.SelectionStatsTest exposing (accountTx, suite)
 
 import Animation
 import Api.Data

@@ -6,9 +6,12 @@ import Html.Attributes
 import Init.Pathfinder.Address as Address
 import Init.Pathfinder.Id as Id
 import Model.Pathfinder.Selection exposing (MultiSelectOptions(..), Selection(..), SelectionList(..))
+import Model.Pathfinder.SelectionStatsTest exposing (accountTx)
+import Model.Pathfinder.Tx as Tx
 import Msg.Pathfinder exposing (Msg(..))
 import RecordSetter exposing (s_selection)
 import Support.App as App exposing (App)
+import Table
 import Test exposing (Test, describe, test)
 import Test.Html.Event as Event
 import Test.Html.Query as Query
@@ -31,6 +34,53 @@ twoSelected =
                     ]
                 )
             )
+
+
+{-| Two selected transactions, t1 older than t2, with their list open.
+-}
+twoTxsSelected : App
+twoTxsSelected =
+    let
+        at ts tx =
+            case tx.type_ of
+                Tx.Account t ->
+                    let
+                        raw =
+                            t.raw
+                    in
+                    { tx | type_ = Tx.Account { t | raw = { raw | timestamp = ts } } }
+
+                Tx.Utxo _ ->
+                    tx
+
+        txs =
+            [ accountTx "t1" "o" "a" 1 |> at 1000, accountTx "t2" "a" "b" 2 |> at 2000 ]
+    in
+    App.init
+        |> App.mapModel
+            (\m ->
+                let
+                    network =
+                        m.network
+                in
+                { m
+                    | selection = MultiSelect (List.map (.id >> MSelectedTx) txs)
+                    , network = { network | txs = txs |> List.map (\t -> ( t.id, t )) |> Dict.fromList }
+                }
+            )
+        |> App.step (UserToggledSelectionList SelectedTxsList)
+
+
+{-| The hash in the first row of the transactions list.
+-}
+firstTxIs : String -> App -> Expect.Expectation
+firstTxIs hash =
+    App.html
+        >> Query.find [ byTestId "gs-selection-list-txs" ]
+        >> Query.find [ Selector.tag "tbody" ]
+        >> Query.findAll [ Selector.tag "tr" ]
+        >> Query.first
+        >> Query.has [ Selector.text hash ]
 
 
 suite : Test
@@ -95,6 +145,21 @@ suite =
                     |> Query.find [ Selector.tag "tbody" ]
                     |> Query.findAll [ Selector.tag "tr" ]
                     |> Query.count (Expect.equal 2)
+        , test "the selected transactions are listed newest first" <|
+            \_ -> twoTxsSelected |> firstTxIs "t2"
+        , test "a click on the timestamp head sorts the transactions the other way" <|
+            \_ ->
+                twoTxsSelected
+                    |> App.html
+                    |> Query.find [ byTestId "gs-selection-list-txs" ]
+                    |> Query.find [ Selector.tag "th", Selector.containing [ Selector.text "Timestamp" ] ]
+                    |> Event.simulate Event.click
+                    |> Event.expect (UserSortedSelectedTxs (Table.sortBy "Timestamp" False))
+        , test "sorted the other way, the oldest transaction comes first" <|
+            \_ ->
+                twoTxsSelected
+                    |> App.step (UserSortedSelectedTxs (Table.sortBy "Timestamp" False))
+                    |> firstTxIs "t1"
         , test "without selected transactions there is no transactions block" <|
             \_ ->
                 twoSelected

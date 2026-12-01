@@ -36,6 +36,7 @@ import Model.Search as Search
 import Msg.Pathfinder exposing (Msg)
 import RemoteData exposing (WebData)
 import Route.Pathfinder exposing (Route)
+import Table
 import Theme.Svg.GraphComponents as GraphComponents
 import Tuple
 import Util.Annotations exposing (AnnotationModel)
@@ -104,6 +105,7 @@ type alias Model =
     , modKeyPressCount : Int -- see RuntimeModKeyHeld
     , showShortcutHints : Bool
     , openSelectionLists : List SelectionList -- multi-selection panel lists shown
+    , selectedTxsSort : Maybe Table.State -- multi-selection panel tx list; Nothing: newest first
     , showModSelecting : Bool -- see shownPointerTool
     , isDirty : Bool
     , helpDropdownOpen : Bool
