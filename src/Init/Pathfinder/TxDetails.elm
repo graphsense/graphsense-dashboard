@@ -104,5 +104,5 @@ init txsFilter assets tx =
                     |> TransactionFilter.withIncludeZeroValueTxs False
                 )
             |> TransactionFilter.init
-            |> TransactionFilter.withAssetSelectBox assets
+            |> TransactionFilter.withAssetChips assets
     }

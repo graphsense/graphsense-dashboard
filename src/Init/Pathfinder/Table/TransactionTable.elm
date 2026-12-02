@@ -58,7 +58,7 @@ init uc network txsFilter addressId data assets =
                 )
             |> TransactionFilter.init
             |> withDateRange
-            |> TransactionFilter.withAssetSelectBox assets
+            |> TransactionFilter.withAssetChips assets
             |> flip (List.foldl TransactionFilter.withQuickFilter) quickfilters
     , maxChangeHopsLimit = Nothing
     }

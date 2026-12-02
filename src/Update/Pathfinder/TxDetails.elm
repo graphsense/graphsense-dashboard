@@ -44,7 +44,7 @@ transactionTableConfig m =
                                 |> TransactionFilter.getIncludeZeroValueTxs
                                 |> Maybe.withDefault False
                         , pagesize = Just pagesize
-                        , token_currency = TransactionFilter.getSelectedAsset settings
+                        , token_currency = TransactionFilter.getTokenCurrency settings
                         , nextpage = nextpage
                         }
                     |> ApiEffect

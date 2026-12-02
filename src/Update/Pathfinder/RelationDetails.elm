@@ -64,7 +64,7 @@ loadRelationTxs msg id isA2b txTable sorting nrItems nextpage =
             , maxHeight = Nothing
             , minDate = fromD
             , maxDate = toD
-            , tokenCurrency = TransactionFilter.getSelectedAsset settings
+            , tokenCurrency = TransactionFilter.getTokenCurrency settings
             , order =
                 sorting
                     |> Maybe.andThen
@@ -133,14 +133,14 @@ updateAggEdge _ edge model =
         , a2bTable =
             model.a2bTable.filter
                 |> (a2bSelect
-                        |> Maybe.map TransactionFilter.withAssetSelectBox
+                        |> Maybe.map TransactionFilter.withAssetChips
                         |> Maybe.withDefault identity
                    )
                 |> flip Rs.s_filter model.a2bTable
         , b2aTable =
             model.b2aTable.filter
                 |> (b2aSelect
-                        |> Maybe.map TransactionFilter.withAssetSelectBox
+                        |> Maybe.map TransactionFilter.withAssetChips
                         |> Maybe.withDefault identity
                    )
                 |> flip Rs.s_filter model.b2aTable

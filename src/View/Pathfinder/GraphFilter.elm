@@ -38,6 +38,7 @@ import Util.View exposing (hovercard, onClickWithStop, testId)
 import View.Button as Button
 import View.Controls as Controls
 import View.Locale as Locale
+import View.OptionChip as OptionChip
 
 
 msg : GraphFilterMsg.Msg -> Msg
@@ -248,32 +249,8 @@ limitInput model =
 
 
 optionChip : String -> Bool -> Msg -> Html Msg
-optionChip label selected onClick =
-    GraphFilters.optionChipWithAttributes
-        { option = []
-        , root =
-            [ testId "gs-filter-asset"
-            , HA.attribute "aria-pressed"
-                (if selected then
-                    "true"
-
-                 else
-                    "false"
-                )
-            , onClickWithStop onClick
-            , css [ Css.cursor Css.pointer ]
-            ]
-        }
-        { root =
-            { selected =
-                if selected then
-                    GraphFilters.OptionChipSelectedTrue
-
-                else
-                    GraphFilters.OptionChipSelectedFalse
-            , option = label
-            }
-        }
+optionChip =
+    OptionChip.view "gs-filter-asset"
 
 
 {-| `label` comes translated, so check-lang sees the literal key at the call.
