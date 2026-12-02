@@ -14,8 +14,9 @@ module Components.TransactionFilter exposing
     , getDirection
     , getHoveredQuickFilter
     , getIncludeZeroValueTxs
-    , getSelectedAsset
+    , getSelectedAssets
     , getSettings
+    , getTokenCurrency
     , getTxIdFromQuickFilter
     , getUtxoFilter
     , hasChanged
@@ -30,7 +31,7 @@ module Components.TransactionFilter exposing
     , updateDateRange
     , updateQuickFilters
     , view
-    , withAssetSelectBox
+    , withAssetChips
     , withDateRangePicker
     , withDirection
     , withIncludeZeroValueTxs
@@ -59,6 +60,7 @@ import Model.Locale as Locale
 import Model.Pathfinder.Id as Id exposing (Id)
 import Model.Pathfinder.Tx as Tx
 import RecordSetter as Rs exposing (s_direction, s_settings)
+import Set exposing (Set)
 import String
 import Svg.Styled.Attributes exposing (css)
 import Theme.Colors
@@ -77,6 +79,7 @@ import Util.View exposing (fullWidthCss, none)
 import View.Button as Button
 import View.Controls as Controls
 import View.Locale as Locale
+import View.OptionChip as OptionChip
 
 
 type Model
@@ -89,7 +92,9 @@ type Effect
 
 type alias InternalModel =
     { dateRangePicker : Maybe (DateRangePicker.Model Msg)
-    , assetSelectBox : Maybe (ThemedSelectBox.Model (Maybe String))
+
+    -- the assets to choose from, upper-cased; Nothing: no asset filter here
+    , assetOptions : Maybe (List String)
     , quickFilterSelect : Maybe (ThemedSelectBox.Model (Maybe QuickFilterModel))
     , showCustomFilter : Bool
     , settings : SettingsModel
@@ -111,7 +116,10 @@ type Settings
 
 type alias SettingsModel =
     { range : Maybe (Maybe Range)
-    , asset : Maybe String
+
+    -- the chosen assets, upper-cased, as the on-graph filter's chips: all
+    -- on is Nothing (no filter), never empty
+    , assets : Maybe (Set String)
     , direction : Maybe (Maybe Direction)
     , includeZeroValueTxs : Maybe Bool
     , utxoOnly : Bool
@@ -155,9 +163,16 @@ getDateRange (Settings model) =
             )
 
 
-getSelectedAsset : Settings -> Maybe String
-getSelectedAsset (Settings model) =
-    model.asset
+getSelectedAssets : Settings -> Maybe (Set String)
+getSelectedAssets (Settings model) =
+    model.assets
+
+
+{-| The `token_currency` parameter: the chosen assets, comma-separated.
+-}
+getTokenCurrency : Settings -> Maybe String
+getTokenCurrency =
+    getSelectedAssets >> Maybe.map (Set.toList >> String.join ",")
 
 
 getIncludeZeroValueTxs : Settings -> Maybe Bool
@@ -182,7 +197,7 @@ type Msg
     | TxTableFilterShowIncomingTxOnly
     | TxTableFilterShowOutgoingTxOnly
     | TxTableFilterToggleZeroValue
-    | TxTableAssetSelectBoxMsg (ThemedSelectBox.Msg (Maybe String))
+    | UserToggledAsset String
     | OpenDateRangePicker
     | CloseDateRangePicker
     | UpdateDateRangePicker DatePicker.Msg
@@ -298,29 +313,8 @@ update msg (Internal model) =
                 |> Internal
                 |> n
 
-        TxTableAssetSelectBoxMsg ms ->
-            model.assetSelectBox
-                |> Maybe.map
-                    (\sb ->
-                        let
-                            ( newSelect, outMsg ) =
-                                ThemedSelectBox.update ms sb
-                        in
-                        { model
-                            | assetSelectBox = Just newSelect
-                            , settings =
-                                model.settings
-                                    |> Rs.s_asset
-                                        (case outMsg of
-                                            ThemedSelectBox.Selected sel ->
-                                                sel
-
-                                            _ ->
-                                                model.settings.asset
-                                        )
-                        }
-                    )
-                |> Maybe.withDefault model
+        UserToggledAsset asset ->
+            toggleAsset asset model
                 |> Internal
                 |> n
 
@@ -469,9 +463,40 @@ resetIncludeZeroValueTxs model =
 
 
 resetSelectedAsset : InternalModel -> InternalModel
-resetSelectedAsset model =
-    Rs.s_asset Nothing model.settings
-        |> flip s_settings model
+resetSelectedAsset =
+    updateSelectedAssetInternal Nothing
+
+
+{-| As the on-graph filter's chips: all on means no filter. The last chip
+on stays on, since no assets at all would mean no filter to the API.
+-}
+toggleAsset : String -> InternalModel -> InternalModel
+toggleAsset asset model =
+    let
+        options =
+            model.assetOptions
+                |> Maybe.withDefault []
+                |> Set.fromList
+
+        current =
+            model.settings.assets
+                |> Maybe.withDefault options
+
+        next =
+            if Set.member asset current then
+                Set.remove asset current
+
+            else
+                Set.insert asset current
+    in
+    if Set.isEmpty next then
+        model
+
+    else if Set.isEmpty (Set.diff options next) then
+        updateSelectedAssetInternal Nothing model
+
+    else
+        updateSelectedAssetInternal (Just next) model
 
 
 resetDateRangePicker : InternalModel -> InternalModel
@@ -665,9 +690,26 @@ stringFilterSmall vc str =
         }
 
 
-assetFilterHeader : View.Config -> msg -> String -> Html msg
-assetFilterHeader vc resetMsg =
-    String.toUpper >> stringFilterHeader vc resetMsg
+{-| The chosen assets, two at most and "+N" for the rest.
+-}
+assetFilterHeader : View.Config -> msg -> Set String -> Html msg
+assetFilterHeader vc resetMsg assets =
+    let
+        list =
+            Set.toList assets
+
+        rest =
+            List.length list - 2
+    in
+    (String.join ", " (List.take 2 list)
+        ++ (if rest > 0 then
+                " +" ++ String.fromInt rest
+
+            else
+                ""
+           )
+    )
+        |> stringFilterHeader vc resetMsg
 
 
 zeroValuesHeader : View.Config -> msg -> Bool -> Html msg
@@ -694,7 +736,7 @@ filterHeader vc config (Internal model) =
                 |> Maybe.map (\_ -> utxoOnlyHeader vc ResetTxUtxoOnlyFilter)
 
         asset =
-            model.settings.asset |> Maybe.map (assetFilterHeader vc ResetTxAssetFilter)
+            model.settings.assets |> Maybe.map (assetFilterHeader vc ResetTxAssetFilter)
 
         filterList =
             [ model.settings.range |> Maybe.map (dateTimeFilterHeaderFromRange vc ResetDateRangePicker)
@@ -989,18 +1031,8 @@ txFilterDialogView vc net config (Internal model) =
             , txDirectionLabel = Locale.string vc.locale "Transaction direction"
             , showAssetType = isAssetFilterVisible
             , assetDropdown =
-                model.assetSelectBox
-                    |> Maybe.map
-                        (\sa ->
-                            ThemedSelectBox.view
-                                (ThemedSelectBox.defaultConfig (Maybe.withDefault (Locale.string vc.locale "All assets"))
-                                    |> ThemedSelectBox.withAttributes [ css [ Css.width <| Css.px 200 ] ]
-                                )
-                                sa
-                                model.settings.asset
-                                |> Html.map TxTableAssetSelectBoxMsg
-                                |> Html.map config.tag
-                        )
+                model.assetOptions
+                    |> Maybe.map (assetChips model.settings.assets >> Html.map config.tag)
                     |> Maybe.withDefault none
             , showQuickFilter = showQuickFilter
             , quickFilterLabel = Locale.string vc.locale "Filter-quick-filter" |> Locale.titleCase vc.locale
@@ -1081,6 +1113,31 @@ txFilterDialogView vc net config (Internal model) =
         }
 
 
+{-| One chip per asset, as in the on-graph filter.
+-}
+assetChips : Maybe (Set String) -> List String -> Html Msg
+assetChips selected options =
+    options
+        |> List.map
+            (\asset ->
+                OptionChip.view "gs-tx-filter-asset"
+                    asset
+                    (selected
+                        |> Maybe.map (Set.member asset)
+                        |> Maybe.withDefault True
+                    )
+                    (UserToggledAsset asset)
+            )
+        |> div
+            [ css
+                [ Css.displayFlex
+                , Css.flexWrap Css.wrap
+                , Css.alignItems Css.center
+                , Css.property "gap" "4px"
+                ]
+            ]
+
+
 settingsToQuickFilter : InternalModel -> Maybe QuickFilterModel
 settingsToQuickFilter { settings, quickFilterSelect } =
     settings.range
@@ -1106,7 +1163,7 @@ settingsToQuickFilter { settings, quickFilterSelect } =
                     |> List.filterMap identity
                     |> List.Extra.find
                         (\{ tx, direction, date } ->
-                            (txToAsset tx == settings.asset)
+                            (Maybe.map Set.singleton (txToAsset tx) == settings.assets)
                                 && (direction == dir)
                                 && (date == d)
                         )
@@ -1173,7 +1230,7 @@ init : Settings -> Model
 init (Settings settings) =
     Internal
         { dateRangePicker = Nothing
-        , assetSelectBox = Nothing
+        , assetOptions = Nothing
         , quickFilterSelect = Nothing
         , showCustomFilter = False
         , settings = settings
@@ -1212,7 +1269,7 @@ txToAsset tx =
 quickFilterToSettings : QuickFilterModel -> SettingsModel
 quickFilterToSettings qf =
     { initSettingsModel
-        | asset = txToAsset qf.tx
+        | assets = Maybe.map Set.singleton (txToAsset qf.tx)
         , includeZeroValueTxs = Nothing
         , direction = Just <| Just qf.direction
         , range =
@@ -1230,7 +1287,7 @@ quickFilterToSettings qf =
 initSettingsModel : SettingsModel
 initSettingsModel =
     { direction = Nothing
-    , asset = Nothing
+    , assets = Nothing
     , includeZeroValueTxs = Nothing
     , range = Nothing
     , utxoOnly = True
@@ -1347,20 +1404,19 @@ withDirection direction (Settings model) =
         { model | direction = Just direction }
 
 
-withAssetSelectBox : List String -> Model -> Model
-withAssetSelectBox assets (Internal model) =
-    Internal
-        { model
-            | assetSelectBox =
-                let
-                    options =
-                        Nothing :: List.map Just assets
-                in
-                model.assetSelectBox
-                    |> Maybe.map (ThemedSelectBox.updateOptions options)
-                    |> Maybe.withDefault (ThemedSelectBox.init options)
-                    |> Just
-        }
+{-| The assets to offer as chips (upper-cased). Chosen assets missing from
+them (e.g. set by a quick filter) keep a chip, so a choice is never dropped
+unseen.
+-}
+withAssetChips : List String -> Model -> Model
+withAssetChips assets (Internal model) =
+    let
+        chosen =
+            model.settings.assets
+                |> Maybe.map Set.toList
+                |> Maybe.withDefault []
+    in
+    Internal { model | assetOptions = Just (List.Extra.unique (assets ++ chosen)) }
 
 
 withIncludeZeroValueTxs : Bool -> Settings -> Settings
@@ -1418,7 +1474,7 @@ hasChanged (Internal old) (Internal new) =
             old.dateRangePicker |> Maybe.map .fromDate
     in
     (newFromDate /= oldFromDate)
-        || (old.settings.asset /= new.settings.asset)
+        || (old.settings.assets /= new.settings.assets)
         || (old.settings.includeZeroValueTxs /= new.settings.includeZeroValueTxs)
         || (old.settings.direction /= new.settings.direction)
         || (old.settings.utxoOnly /= new.settings.utxoOnly)
@@ -1440,10 +1496,13 @@ setFocusDate focusDate (Internal model) =
         }
 
 
-updateSelectedAssetInternal : Maybe String -> InternalModel -> InternalModel
-updateSelectedAssetInternal selectedAsset model =
-    Rs.s_asset selectedAsset model.settings
-        |> flip s_settings model
+updateSelectedAssetInternal : Maybe (Set String) -> InternalModel -> InternalModel
+updateSelectedAssetInternal selectedAssets model =
+    let
+        settings =
+            model.settings
+    in
+    { model | settings = { settings | assets = selectedAssets } }
 
 
 updateQuickFilters : List QuickFilter -> Model -> Model
@@ -1474,7 +1533,7 @@ applyQuickFilter qf model =
         asset =
             txToAsset qf.tx
     in
-    updateSelectedAssetInternal asset model
+    updateSelectedAssetInternal (Maybe.map Set.singleton asset) model
         |> updateDateRangeInternal
             (case qf.direction of
                 Outgoing ->
