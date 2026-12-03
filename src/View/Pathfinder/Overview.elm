@@ -17,7 +17,7 @@ import Config.Pathfinder exposing (TracingMode(..))
 import Config.View as View
 import Css
 import Dict
-import Html.Styled exposing (Html, div, span, text)
+import Html.Styled exposing (Html, div, text)
 import Html.Styled.Attributes as HA exposing (css)
 import Html.Styled.Events exposing (custom, stopPropagationOn)
 import Json.Decode as Decode
@@ -39,7 +39,7 @@ import Svg.Styled.Attributes as SA
 import Svg.Styled.Lazy as Lazy
 import Theme.Colors as Colors
 import Theme.Html.Buttons as Buttons
-import Theme.Html.Icons as Icons
+import Theme.Html.GraphFilters as GraphFilters
 import Util.View exposing (onClickWithStop, testId)
 import View.Button as Button
 import View.Locale as Locale
@@ -126,82 +126,74 @@ panel vc model viewport layout =
         bottomRight =
             Overview.toMap layout { x = viewport.x + viewport.width, y = viewport.y + viewport.height }
     in
-    div
-        [ testId "gs-overview"
-        , css
-            (panelPosition
-                ++ [ Css.width (Css.px Overview.mapWidth)
-                   , Css.borderRadius (Css.px 6)
-                   , Css.overflow Css.hidden
-                   , Css.border3 (Css.px 1) Css.solid Css.transparent
-                   , Css.property "border-color" Colors.greyBlue100
-                   , Css.property "background-color" Colors.white
-                   , Css.property "box-shadow" ("0 2px 8px " ++ Colors.greyShadow)
-                   ]
-            )
-        ]
-        [ div
-            [ css
-                [ Css.displayFlex
-                , Css.alignItems Css.center
-                , Css.padding3 (Css.px 3) (Css.px 6) (Css.px 3)
-                , Css.fontSize (Css.px 11)
-                , Css.property "color" Colors.greyBlue700
-                , Css.borderBottom3 (Css.px 1) Css.solid Css.transparent
-                , Css.property "border-bottom-color" Colors.greyBlue50
+    -- the generated "Overview map" (Graph filters frame): its card and
+    -- header; the map is ours, in its slot
+    GraphFilters.overviewMapWithInstances
+        (GraphFilters.overviewMapAttributes
+            |> Rs.s_root
+                [ testId "gs-overview"
+                , css
+                    [ Css.important (Css.position Css.absolute)
+                    , Css.right (Css.px 16)
+                    , Css.bottom (Css.px 24)
+                    , Css.property "pointer-events" "all"
+                    ]
                 ]
-            ]
-            [ span [ css [ Css.flexGrow (Css.num 1) ] ] [ Locale.text vc.locale "Overview" ]
-            , span
+            |> Rs.s_hide
                 [ testId "gs-overview-hide"
                 , HA.title (Locale.string vc.locale "Hide overview")
-                , css [ Css.cursor Css.pointer, Css.displayFlex ]
+                , css [ Css.cursor Css.pointer ]
                 , onClickWithStop (OverviewMsg OverviewMsg.UserClickedHideOverview)
                 ]
-                [ Icons.iconsMinusSnoPadding {} ]
-            ]
-        , div
-            ([ testId "gs-overview-map"
-             , css
-                [ Css.position Css.relative
-                , Css.width (Css.px Overview.mapWidth)
-                , Css.height (Css.px Overview.mapHeight)
-                , Css.cursor Css.crosshair
-                ]
-             , on "mousedown" OverviewMsg.UserPressedOverview
-             , release "mouseup"
-             , release "mouseleave"
-             ]
-                ++ (if model.overview.dragging then
-                        [ on "mousemove" OverviewMsg.UserDraggedOverview ]
+        )
+        (GraphFilters.overviewMapInstances
+            |> Rs.s_title (Just (div [ css GraphFilters.overviewMapTitle_details.styles ] [ Locale.text vc.locale "Overview" ]))
+            |> Rs.s_map
+                (Just <|
+                    div
+                        ([ testId "gs-overview-map"
+                         , css
+                            [ Css.position Css.relative
+                            , Css.width (Css.px Overview.mapWidth)
+                            , Css.height (Css.px Overview.mapHeight)
+                            , Css.cursor Css.crosshair
+                            ]
+                         , on "mousedown" OverviewMsg.UserPressedOverview
+                         , release "mouseup"
+                         , release "mouseleave"
+                         ]
+                            ++ (if model.overview.dragging then
+                                    [ on "mousemove" OverviewMsg.UserDraggedOverview ]
 
-                    else
-                        []
-                   )
-            )
-            [ Svg.svg
-                [ SA.width (String.fromFloat Overview.mapWidth)
-                , SA.height (String.fromFloat Overview.mapHeight)
-                , SA.css [ Css.display Css.block, Css.property "pointer-events" "none" ]
-                ]
-                [ Lazy.lazy4 graphLayer model.config.tracingMode model.highlighting model.selection model.network
-                , Svg.rect
-                    [ SA.x (String.fromFloat topLeft.x)
-                    , SA.y (String.fromFloat topLeft.y)
-                    , SA.width (String.fromFloat (max 2 (bottomRight.x - topLeft.x)))
-                    , SA.height (String.fromFloat (max 2 (bottomRight.y - topLeft.y)))
-                    , SA.css
-                        [ Css.property "fill" Colors.blue400
-                        , Css.property "fill-opacity" "0.1"
-                        , Css.property "stroke" Colors.blue400
-                        , Css.property "stroke-width" "1.2"
+                                else
+                                    []
+                               )
+                        )
+                        [ Svg.svg
+                            [ SA.width (String.fromFloat Overview.mapWidth)
+                            , SA.height (String.fromFloat Overview.mapHeight)
+                            , SA.css [ Css.display Css.block, Css.property "pointer-events" "none" ]
+                            ]
+                            [ Lazy.lazy4 graphLayer model.config.tracingMode model.highlighting model.selection model.network
+                            , Svg.rect
+                                [ SA.x (String.fromFloat topLeft.x)
+                                , SA.y (String.fromFloat topLeft.y)
+                                , SA.width (String.fromFloat (max 2 (bottomRight.x - topLeft.x)))
+                                , SA.height (String.fromFloat (max 2 (bottomRight.y - topLeft.y)))
+                                , SA.css
+                                    [ Css.property "fill" Colors.blue400
+                                    , Css.property "fill-opacity" "0.1"
+                                    , Css.property "stroke" Colors.blue400
+                                    , Css.property "stroke-width" "1.2"
+                                    ]
+                                , testId "gs-overview-viewport"
+                                ]
+                                []
+                            ]
                         ]
-                    , testId "gs-overview-viewport"
-                    ]
-                    []
-                ]
-            ]
-        ]
+                )
+        )
+        {}
 
 
 {-| Edges first, then dots: starting points red, the selection blue.
