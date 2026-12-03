@@ -32,7 +32,6 @@ import Set
 import Theme.Colors as Colors
 import Theme.Html.Buttons as Buttons
 import Theme.Html.GraphFilters as GraphFilters
-import Theme.Html.Icons as Icons
 import Theme.Html.SelectionControls exposing (SwitchSize(..))
 import Time
 import Util.Css
@@ -97,101 +96,95 @@ popover vc model hc =
         fiat =
             Locale.fiat vc.locale vc.preferredFiatCurrency
 
+        none =
+            { variant = text "" }
+
         below =
             GraphFilter.countBelowLimit vc.preferredFiatCurrency model.config.tracingMode f.limit model.network
     in
-    div
-        [ testId "gs-graph-filter"
-        , css
-            -- the hovercard draws only the tick; the panel brings its own
-            -- background, as the display settings panel does
-            [ Css.width (Css.px 320)
-            , Css.property "background-color" Colors.white
-            , Css.borderRadius (Css.px 5)
-            , Css.border3 (Css.px 1) Css.solid Css.transparent
-            , Css.property "border-color" Colors.greyBlue100
-            , Css.property "box-shadow" ("0 4px 12px " ++ Colors.greyShadow)
-            , Css.overflow Css.hidden
-            , Css.property "color" Colors.greyBlue900
-            , Css.fontSize (Css.px 12)
-            ]
-        ]
-        [ div [ css [ Css.displayFlex, Css.alignItems Css.center, Css.padding3 (Css.px 12) (Css.px 12) (Css.px 4) ] ]
-            [ span [ css [ Css.flexGrow (Css.num 1), Css.fontSize (Css.px 14), Css.fontWeight (Css.int 600) ] ]
-                [ Locale.text vc.locale "Filters" ]
-            , span
-                [ css [ Css.cursor Css.pointer, Css.displayFlex ]
+    -- the generated "Graph filter popover" (Graph filters frame): its card,
+    -- header and footer; the sections are ours, in its slots
+    GraphFilters.graphFilterPopoverWithInstances
+        (GraphFilters.graphFilterPopoverAttributes
+            |> Rs.s_root [ testId "gs-graph-filter" ]
+            |> Rs.s_close
+                [ css [ Css.cursor Css.pointer ]
                 , HA.title (Locale.string vc.locale "Close")
                 , onClickWithStop (msg GraphFilterMsg.UserClickedCloseFilter)
                 ]
-                [ Icons.iconsCloseSnoPadding {} ]
-            ]
-        , div [ css [ Css.padding3 (Css.px 8) (Css.px 12) (Css.px 12), Css.displayFlex, Css.flexDirection Css.column, Css.property "gap" "18px" ] ]
-            [ div []
-                [ div [ css [ Css.displayFlex, Css.alignItems Css.flexStart, Css.property "gap" "10px" ] ]
-                    [ div [ css [ Css.flexGrow (Css.num 1) ] ]
-                        [ div [ css [ Css.fontWeight (Css.int 600) ] ] [ Locale.text vc.locale "Hide tiny transfers" ]
-                        , div
-                            [ css
-                                [ Css.property "color" <|
-                                    if f.hideTiny then
-                                        Colors.blue500
+        )
+        (GraphFilters.graphFilterPopoverInstances
+            |> Rs.s_titleOfHeader
+                (Just (div [ css GraphFilters.graphFilterPopoverTitleOfHeader_details.styles ] [ Locale.text vc.locale "Filters" ]))
+            |> Rs.s_tinyTransfers
+                (Just <|
+                    div
+                        [ css [ Css.width (Css.pct 100) ] ]
+                        [ div [ css [ Css.displayFlex, Css.alignItems Css.flexStart, Css.property "gap" "10px" ] ]
+                            [ div [ css [ Css.flexGrow (Css.num 1) ] ]
+                                [ div [ css [ Css.fontWeight (Css.int 600) ] ] [ Locale.text vc.locale "Hide tiny transfers" ]
+                                , div
+                                    [ css
+                                        [ Css.property "color" <|
+                                            if f.hideTiny then
+                                                Colors.blue500
 
-                                    else
-                                        Colors.greyBlue500
-                                , Css.marginTop (Css.px 2)
+                                            else
+                                                Colors.greyBlue500
+                                        , Css.marginTop (Css.px 2)
+                                        ]
+                                    ]
+                                    [ text <|
+                                        if f.hideTiny then
+                                            Locale.interpolated vc.locale "{0} transfers under {1} hidden" [ String.fromInt below, fiat f.limit ]
+
+                                        else
+                                            Locale.interpolated vc.locale "Dust and gas top-ups, under {0}" [ fiat f.limit ]
+                                    ]
+                                ]
+                            , span [ testId "gs-filter-tiny" ]
+                                [ Controls.toggle
+                                    { size = SwitchSizeBig
+                                    , selected = f.hideTiny
+                                    , disabled = False
+                                    , msg = msg GraphFilterMsg.UserToggledHideTiny
+                                    }
                                 ]
                             ]
-                            [ text <|
-                                if f.hideTiny then
-                                    Locale.interpolated vc.locale "{0} transfers under {1} hidden" [ String.fromInt below, fiat f.limit ]
+                        , if f.editingLimit then
+                            limitEditor vc model
 
-                                else
-                                    Locale.interpolated vc.locale "Dust and gas top-ups, under {0}" [ fiat f.limit ]
-                            ]
+                          else
+                            div [ css [ Css.displayFlex, Css.marginTop (Css.px 4) ] ]
+                                [ link vc (Locale.string vc.locale "Change limit") (msg GraphFilterMsg.UserClickedChangeLimit) ]
                         ]
-                    , span [ testId "gs-filter-tiny" ]
-                        [ Controls.toggle
-                            { size = SwitchSizeBig
-                            , selected = f.hideTiny
-                            , disabled = False
-                            , msg = msg GraphFilterMsg.UserToggledHideTiny
-                            }
-                        ]
+                )
+            |> Rs.s_time (Just (timeSection vc model))
+            |> Rs.s_assets (Just (assetsSection vc model))
+            |> Rs.s_greyLabel
+                (Just (div [ css GraphFilters.graphFilterPopoverGreyLabel_details.styles ] [ Locale.text vc.locale "Grey out instead of hiding" ]))
+        )
+        { anyTime = none
+        , oneDay = none
+        , dateRange = none
+        , eth = none
+        , usdt = none
+        , usdc = none
+        , tinySwitch = none
+        , changeLimit = none
+        , greySwitch =
+            { variant =
+                span [ testId "gs-filter-grey" ]
+                    [ Controls.toggle
+                        { size = SwitchSizeBig
+                        , selected = f.showHiddenGrey
+                        , disabled = False
+                        , msg = msg GraphFilterMsg.UserToggledShowHidden
+                        }
                     ]
-                , if f.editingLimit then
-                    limitEditor vc model
-
-                  else
-                    div [ css [ Css.displayFlex, Css.marginTop (Css.px 4) ] ]
-                        [ link vc (Locale.string vc.locale "Change limit") (msg GraphFilterMsg.UserClickedChangeLimit) ]
-                ]
-            , timeSection vc model
-            , assetsSection vc model
-            ]
-        , div
-            [ css
-                [ Css.displayFlex
-                , Css.alignItems Css.center
-                , Css.property "gap" "8px"
-                , Css.padding2 (Css.px 10) (Css.px 12)
-                , Css.borderTop3 (Css.px 1) Css.solid Css.transparent
-                , Css.property "border-top-color" Colors.greyBlue50
-                ]
-            ]
-            [ span [ testId "gs-filter-grey" ]
-                [ Controls.toggle
-                    { size = SwitchSizeBig
-                    , selected = f.showHiddenGrey
-                    , disabled = False
-                    , msg = msg GraphFilterMsg.UserToggledShowHidden
-                    }
-                ]
-            , span [ css [ Css.flexGrow (Css.num 1), Css.property "color" Colors.greyBlue700 ] ]
-                [ Locale.text vc.locale "Grey out instead of hiding" ]
-            , link vc (Locale.string vc.locale "Reset") (msg GraphFilterMsg.UserClickedReset)
-            ]
-        ]
+            }
+        , reset = { variant = link vc (Locale.string vc.locale "Reset") (msg GraphFilterMsg.UserClickedReset) }
+        }
         |> Html.toUnstyled
         |> List.singleton
         |> hovercard vc hc (Util.Css.zIndexMainValue + 1)
@@ -291,60 +284,78 @@ statusRow vc model =
                 |> List.filter (\a -> not (Set.member a f.excludedAssets))
                 |> List.map String.toUpper
 
-        chips =
-            List.filterMap identity
-                [ if f.hideTiny then
-                    Just
-                        ( Locale.string vc.locale "Hiding"
-                        , Locale.interpolated vc.locale "tiny transfers (< {0})" [ Locale.fiat vc.locale vc.preferredFiatCurrency f.limit ]
-                        , GraphFilterMsg.UserToggledHideTiny
-                        )
+        -- one chip per filter that is on, in the slots of the generated
+        -- "Filter status row"; a slot of a filter that is off stays empty
+        chip =
+            Maybe.map (filterChip vc) >> Maybe.withDefault (Html.text "") >> Just
 
-                  else
-                    Nothing
-                , f.period
-                    |> Maybe.map
-                        (\{ from, until } ->
-                            ( Locale.string vc.locale "Time"
-                            , periodLabel vc f.timeMode { from = from, until = until }
-                            , GraphFilterMsg.UserChangedPeriod Nothing
-                            )
-                        )
-                , if Set.isEmpty f.excludedAssets then
-                    Nothing
+        tinyChip =
+            if f.hideTiny then
+                Just
+                    ( Locale.string vc.locale "Hiding"
+                    , Locale.interpolated vc.locale "tiny transfers (< {0})" [ Locale.fiat vc.locale vc.preferredFiatCurrency f.limit ]
+                    , GraphFilterMsg.UserToggledHideTiny
+                    )
 
-                  else
-                    Just
-                        ( Locale.string vc.locale "Assets"
-                        , if List.isEmpty included then
-                            Locale.string vc.locale "none"
+            else
+                Nothing
 
-                          else
-                            String.join ", " included
-                        , GraphFilterMsg.UserClickedClearAssets
+        timeChip =
+            f.period
+                |> Maybe.map
+                    (\{ from, until } ->
+                        ( Locale.string vc.locale "Time"
+                        , periodLabel vc f.timeMode { from = from, until = until }
+                        , GraphFilterMsg.UserChangedPeriod Nothing
                         )
-                ]
+                    )
+
+        assetsChip =
+            if Set.isEmpty f.excludedAssets then
+                Nothing
+
+            else
+                Just
+                    ( Locale.string vc.locale "Assets"
+                    , if List.isEmpty included then
+                        Locale.string vc.locale "none"
+
+                      else
+                        String.join ", " included
+                    , GraphFilterMsg.UserClickedClearAssets
+                    )
+
+        noText =
+            { label = "", value = "" }
     in
     if not (GraphFilter.isActive f) then
         Html.text ""
 
     else
-        div
-            [ testId "gs-filter-status"
-            , css
-                [ Css.displayFlex
-                , Css.flexWrap Css.wrap
-                , Css.alignItems Css.center
-                , Css.property "gap" "6px"
-                , Css.property "flex-basis" "100%"
-                , Css.property "pointer-events" "all"
-                , Css.fontSize (Css.px 12)
-                ]
-            ]
-            (summaryChip vc f.showHiddenGrey hidden
-                :: List.map (filterChip vc) chips
-                ++ [ link vc (Locale.string vc.locale "Clear all") (msg GraphFilterMsg.UserClickedReset) ]
+        GraphFilters.filterStatusRowWithInstances
+            (GraphFilters.filterStatusRowAttributes
+                |> Rs.s_root
+                    [ testId "gs-filter-status"
+                    , css
+                        [ Css.flexWrap Css.wrap
+                        , Css.property "flex-basis" "100%"
+                        , Css.property "pointer-events" "all"
+                        , Css.fontSize (Css.px 12)
+                        ]
+                    ]
             )
+            (GraphFilters.filterStatusRowInstances
+                |> Rs.s_summaryOfFilterStatusRow (Just (summaryChip vc f.showHiddenGrey hidden))
+                |> Rs.s_tinyChip (chip tinyChip)
+                |> Rs.s_timeChip (chip timeChip)
+                |> Rs.s_assetsChip (chip assetsChip)
+            )
+            { summaryOfFilterStatusRow = { summary = "" }
+            , tinyChip = noText
+            , timeChip = noText
+            , assetsChip = noText
+            , clearAll = { variant = link vc (Locale.string vc.locale "Clear all") (msg GraphFilterMsg.UserClickedReset) }
+            }
 
 
 summaryChip : View.Config -> Bool -> Int -> Html Msg
@@ -629,7 +640,7 @@ dateField vc tid bounds value toMsg =
 -}
 stripWidth : Float
 stripWidth =
-    288
+    316
 
 
 {-| The width of a folded quiet stretch (see `GraphFilter.activity`), as in
