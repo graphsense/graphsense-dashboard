@@ -181,6 +181,14 @@ suite =
                         , Update.update Time.utc (press [ 12 ] (leftOf 13 (Just 12))) >> .stripHover >> Expect.equal Nothing
                         , Update.update Time.utc (UserLeftStrip Nothing) >> .stripHover >> Expect.equal Nothing
                         ]
+        , test "hovering a fold remembers it, so only the fold's tooltip shows (round 02)" <|
+            \_ ->
+                run [ UserEnteredStrip (fold 12 40 False) ]
+                    |> Expect.all
+                        [ .stripHoverSlot >> Expect.equal (Just (fold 12 40 False).slot)
+                        , Update.update Time.utc (press [ 12, 40 ] (fold 12 40 False)) >> .stripHoverSlot >> Expect.equal Nothing
+                        , Update.update Time.utc (UserLeftStrip Nothing) >> .stripHoverSlot >> Expect.equal Nothing
+                        ]
         , test "with a period picked, a drag picks a new one" <|
             \_ ->
                 run [ UserChangedDay "1970-01-11", press bars (leftOf 15 (Just 15)), UserEnteredStrip (rightOf 18 (Just 18)), UserReleasedStrip ]

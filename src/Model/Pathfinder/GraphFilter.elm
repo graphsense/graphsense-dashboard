@@ -84,6 +84,15 @@ type alias Model =
 
     -- the bar a click on the strip would pick, outlined; not a filter
     , stripHover : Maybe Period
+
+    -- the slot or fold under the pointer: over a fold only the fold's
+    -- tooltip shows (Adva, round 02); not a filter
+    , stripHoverSlot : Maybe Period
+
+    -- clicks on the last shown asset chip, which stays on: the chip
+    -- shakes and a hint shows until the next chip click (Adva, round
+    -- 02); 0 = no hint; not a filter
+    , lastAssetNudge : Int
     }
 
 
@@ -160,6 +169,8 @@ init =
     , editingLimit = False
     , stripDrag = Nothing
     , stripHover = Nothing
+    , stripHoverSlot = Nothing
+    , lastAssetNudge = 0
     }
 
 

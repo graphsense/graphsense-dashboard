@@ -11,6 +11,8 @@ type Msg
     | UserClickedLimitDone
     | UserChangedLimit Float
     | UserToggledAsset String
+      -- the last shown asset chip: it stays on
+    | UserClickedLastAsset
     | UserClickedClearAssets
     | UserChangedPeriod (Maybe Period)
     | UserChoseTimeMode TimeMode

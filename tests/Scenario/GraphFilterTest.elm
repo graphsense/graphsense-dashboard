@@ -273,7 +273,7 @@ suite =
                     |> App.model
                     |> .network
                     |> Expect.equal chain
-        , test "showing hidden edges in grey draws the address again" <|
+        , test "grey out instead of hiding draws the address again" <|
             \_ ->
                 graph
                     |> filter GraphFilterMsg.UserToggledHideTiny
@@ -497,6 +497,27 @@ suite =
                             |> assetsSection
                             |> Query.findAll [ byTestId "gs-filter-asset" ]
                             |> Query.count (Expect.equal 1)
+                , test "the last shown chip stays on: a click shakes it and shows a hint (round 02)" <|
+                    \_ ->
+                        withAssets [ "eth", "usdt" ]
+                            |> filter (GraphFilterMsg.UserToggledAsset "eth")
+                            |> Expect.all
+                                [ assetsSection
+                                    >> Query.find [ byTestId "gs-filter-asset", Selector.attribute (Html.Attributes.attribute "data-testkey" "USDT") ]
+                                    >> Event.simulate Event.click
+                                    >> Event.expect (GraphFilterMsg GraphFilterMsg.UserClickedLastAsset)
+                                , assetsSection >> Query.findAll [ byTestId "gs-filter-assets-last" ] >> Query.count (Expect.equal 0)
+                                , filter GraphFilterMsg.UserClickedLastAsset
+                                    >> Expect.all
+                                        [ assetsSection >> Query.has [ byTestId "gs-filter-assets-last", Selector.text "At least one asset stays shown" ]
+                                        , App.model >> .graphFilter >> .excludedAssets >> Set.toList >> Expect.equal [ "eth" ]
+                                        ]
+                                , filter GraphFilterMsg.UserClickedLastAsset
+                                    >> filter (GraphFilterMsg.UserToggledAsset "eth")
+                                    >> assetsSection
+                                    >> Query.findAll [ byTestId "gs-filter-assets-last" ]
+                                    >> Query.count (Expect.equal 0)
+                                ]
                 , test "with several assets, a chip each" <|
                     \_ ->
                         withAssets [ "eth", "usdt" ]

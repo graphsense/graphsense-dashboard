@@ -13,12 +13,14 @@ then they move to the generated `Theme` modules.
 import Config.Pathfinder exposing (TracingMode(..))
 import Config.View as View
 import Css
+import Css.Animations
 import Css.Global
 import Dict
 import Hovercard
 import Html.Styled as Html exposing (Html, div, input, span, text)
 import Html.Styled.Attributes as HA exposing (css)
 import Html.Styled.Events exposing (onInput, stopPropagationOn)
+import Html.Styled.Keyed as Keyed
 import Json.Decode
 import Model.Pathfinder as Pathfinder
 import Model.Pathfinder.GraphFilter as GraphFilter exposing (Bucket, Period, TimeMode(..))
@@ -186,7 +188,7 @@ popover vc model hc =
                     }
                 ]
             , span [ css [ Css.flexGrow (Css.num 1), Css.property "color" Colors.greyBlue700 ] ]
-                [ Locale.text vc.locale "Show hidden edges in grey" ]
+                [ Locale.text vc.locale "Grey out instead of hiding" ]
             , link vc (Locale.string vc.locale "Reset") (msg GraphFilterMsg.UserClickedReset)
             ]
         ]
@@ -419,16 +421,45 @@ assetsSection vc model =
                 [ Locale.interpolated vc.locale "Only {0} on the graph" (List.map String.toUpper assets) |> text ]
 
           else
-            div []
-                [ div [ css [ Css.displayFlex, Css.flexWrap Css.wrap, Css.alignItems Css.center, Css.property "gap" "4px" ] ]
-                    (List.map
-                        (\asset ->
-                            optionChip (String.toUpper asset)
-                                (not (Set.member asset f.excludedAssets))
-                                (msg (GraphFilterMsg.UserToggledAsset asset))
+            let
+                shown =
+                    List.filter (\a -> not (Set.member a f.excludedAssets)) assets
+
+                -- the last shown chip stays on: a click shakes it and shows
+                -- a hint instead (Adva, round 02); keyed by the click count,
+                -- so each click shakes it again
+                chip asset =
+                    if shown == [ asset ] then
+                        ( asset ++ "-" ++ String.fromInt f.lastAssetNudge
+                        , span
+                            [ css
+                                (if f.lastAssetNudge > 0 then
+                                    [ Css.display Css.inlineBlock, Css.animationName shake, Css.animationDuration (Css.ms 300) ]
+
+                                 else
+                                    [ Css.display Css.inlineBlock ]
+                                )
+                            ]
+                            [ optionChip (String.toUpper asset) True (msg GraphFilterMsg.UserClickedLastAsset) ]
                         )
-                        assets
-                    )
+
+                    else
+                        ( asset
+                        , optionChip (String.toUpper asset)
+                            (not (Set.member asset f.excludedAssets))
+                            (msg (GraphFilterMsg.UserToggledAsset asset))
+                        )
+            in
+            div []
+                [ Keyed.node "div"
+                    [ css [ Css.displayFlex, Css.flexWrap Css.wrap, Css.alignItems Css.center, Css.property "gap" "4px" ] ]
+                    (List.map chip assets)
+                , if f.lastAssetNudge > 0 then
+                    div [ testId "gs-filter-assets-last", css [ Css.property "color" Colors.greyBlue500, Css.fontSize (Css.px 11), Css.marginTop (Css.px 6) ] ]
+                        [ Locale.text vc.locale "At least one asset stays shown" ]
+
+                  else
+                    text ""
                 , if Dict.isEmpty model.network.conversions then
                     text ""
 
@@ -436,6 +467,19 @@ assetsSection vc model =
                     div [ css [ Css.property "color" Colors.greyBlue500, Css.fontSize (Css.px 11), Css.marginTop (Css.px 6) ] ]
                         [ Locale.text vc.locale "A swap stays on the graph as long as one of its two assets is shown." ]
                 ]
+        ]
+
+
+{-| A small sideways shake, for a click that changes nothing.
+-}
+shake : Css.Animations.Keyframes {}
+shake =
+    Css.Animations.keyframes
+        [ ( 0, [ Css.Animations.transform [ Css.translateX Css.zero ] ] )
+        , ( 25, [ Css.Animations.transform [ Css.translateX (Css.px -3) ] ] )
+        , ( 50, [ Css.Animations.transform [ Css.translateX (Css.px 3) ] ] )
+        , ( 75, [ Css.Animations.transform [ Css.translateX (Css.px -2) ] ] )
+        , ( 100, [ Css.Animations.transform [ Css.translateX Css.zero ] ] )
         ]
 
 
@@ -738,6 +782,26 @@ activityStrip vc f buckets =
         clears =
             GraphFilter.stripClickClears f
 
+        -- over a fold only the fold's tooltip shows, not the bar a click
+        -- would pick (Adva, round 02: one tooltip, for what is under the
+        -- pointer)
+        overFold =
+            case f.stripHoverSlot of
+                Just slot ->
+                    layout.items
+                        |> List.any
+                            (\p ->
+                                case p.item of
+                                    FoldItem _ _ _ ->
+                                        startOf p == Time.posixToMillis slot.from
+
+                                    BarItem _ ->
+                                        False
+                            )
+
+                Nothing ->
+                    False
+
         top =
             buckets |> List.map .count |> List.maximum |> Maybe.withDefault 0
 
@@ -1001,7 +1065,7 @@ activityStrip vc f buckets =
 
                            else
                             text ""
-                         , tip (target == Just b.period && b.count > 0)
+                         , tip (target == Just b.period && b.count > 0 && not overFold)
                             p
                             [ if Time.posixToMillis b.period.until - Time.posixToMillis b.period.from < dayMillis then
                                 date "d MMM yyyy" b.period.from
