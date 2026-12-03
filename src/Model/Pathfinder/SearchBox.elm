@@ -30,8 +30,8 @@ type Highlight
     = NoHighlight
     | Dimmed
     | CurrentMatch
-      -- hidden by the on-graph filters, drawn because "show hidden edges in
-      -- grey" is on
+      -- hidden by the on-graph filters, drawn because "grey out instead
+      -- of hiding" is on
     | FilteredOut
 
 

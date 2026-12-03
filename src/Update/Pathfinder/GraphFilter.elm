@@ -26,7 +26,10 @@ update zone msg model =
             { model | editingLimit = False }
 
         UserClickedClearAssets ->
-            { model | excludedAssets = GraphFilter.init.excludedAssets }
+            { model | excludedAssets = GraphFilter.init.excludedAssets, lastAssetNudge = 0 }
+
+        UserClickedLastAsset ->
+            { model | lastAssetNudge = model.lastAssetNudge + 1 }
 
         UserToggledHideTiny ->
             { model | hideTiny = not model.hideTiny }
@@ -40,7 +43,8 @@ update zone msg model =
                     String.toLower asset
             in
             { model
-                | excludedAssets =
+                | lastAssetNudge = 0
+                , excludedAssets =
                     if Set.member a model.excludedAssets then
                         Set.remove a model.excludedAssets
 
@@ -116,6 +120,7 @@ update zone msg model =
         UserPressedStrip bars point ->
             { model
                 | stripHover = Nothing
+                , stripHoverSlot = Nothing
                 , stripDrag = Just { anchor = point, bars = bars, range = Nothing }
             }
 
@@ -125,16 +130,16 @@ update zone msg model =
                     { model | stripDrag = Just (dragTo point drag) }
 
                 Nothing ->
-                    { model | stripHover = point.nearest }
+                    { model | stripHover = point.nearest, stripHoverSlot = Just point.slot }
 
         UserLeftStrip end ->
             -- the drag goes on; past an end of the strip it reaches that end
             case ( model.stripDrag, end ) of
                 ( Just drag, Just point ) ->
-                    { model | stripDrag = Just (dragTo point drag), stripHover = Nothing }
+                    { model | stripDrag = Just (dragTo point drag), stripHover = Nothing, stripHoverSlot = Nothing }
 
                 _ ->
-                    { model | stripHover = Nothing }
+                    { model | stripHover = Nothing, stripHoverSlot = Nothing }
 
         UserReleasedStrip ->
             release zone model
