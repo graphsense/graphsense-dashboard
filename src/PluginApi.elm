@@ -255,6 +255,7 @@ surface =
     , ref Effect.Api.GetAddressTxsEffect
     , ref Effect.Api.GetEntityForAddressEffect
     , ref Effect.Api.GetTxEffect
+    , ref Effect.Api.ListRelatedAddressesEffect
     , ref Effect.Api.SearchEffect
     , ref Effect.Api.defaultSearchConfig
 
