@@ -417,8 +417,9 @@ assetsSection vc model =
           else if List.length assets == 1 && Set.isEmpty f.excludedAssets then
             -- nothing to choose from (Adva, 2026-12-01); a lone asset
             -- that is hidden keeps its chip, so it can be shown again
-            div [ testId "gs-filter-assets-only", css [ Css.property "color" Colors.greyBlue500 ] ]
-                [ Locale.interpolated vc.locale "Only {0} on the graph" (List.map String.toUpper assets) |> text ]
+            GraphFilters.assetsOnlyNoteWithAttributes
+                { root = [ testId "gs-filter-assets-only" ], sentence = [] }
+                { root = { sentence = Locale.interpolated vc.locale "Only {0} on the graph" (List.map String.toUpper assets) } }
 
           else
             let
@@ -994,7 +995,7 @@ activityStrip vc f buckets =
                 FoldItem days _ _ ->
                     place p
                         [ testId "gs-filter-strip-gap"
-                        , css [ Css.hover [ Css.Global.descendants [ Css.Global.class tipClass [ Css.display Css.block ] ] ] ]
+                        , css [ Css.hover [ Css.Global.descendants [ Css.Global.class tipClass [ Css.displayFlex ] ] ] ]
                         ]
                         ([ div
                             [ css
@@ -1264,54 +1265,55 @@ tipClass =
 
 
 {-| The strip's own tooltip, shown on hover at once (the browser's `title`
-is slow and often does not show). First line bold. It opens above the item,
-centred, but starts or ends at the item near the strip's edges.
+is slow and often does not show): the generated "Strip tooltip" (Graph
+filters frame), its date line first, then the transfers; a fold's tooltip
+has only one line. It opens above the item, centred, but starts or ends at
+the item near the strip's edges.
 -}
 tooltip : Bool -> Float -> List String -> Html Msg
 tooltip shown centre lines =
-    div
-        [ HA.class tipClass
-        , testId "gs-filter-strip-tip"
-        , css
-            [ if shown then
-                Css.display Css.block
+    let
+        ( first, second ) =
+            case lines of
+                l1 :: l2 :: _ ->
+                    ( l1, Just l2 )
 
-              else
-                Css.display Css.none
-            , Css.position Css.absolute
-            , Css.bottom (Css.calc (Css.pct 100) Css.plus (Css.px 6))
-            , if centre < 70 then
-                Css.left Css.zero
+                [ l1 ] ->
+                    ( l1, Nothing )
 
-              else if centre > stripWidth - 70 then
-                Css.right Css.zero
+                [] ->
+                    ( "", Nothing )
+    in
+    GraphFilters.stripTooltipWithAttributes
+        { root =
+            [ HA.class tipClass
+            , testId "gs-filter-strip-tip"
+            , css
+                [ if shown then
+                    Css.batch []
 
-              else
-                Css.batch [ Css.left (Css.pct 50), Css.transform (Css.translateX (Css.pct -50)) ]
-            , Css.zIndex (Css.int 10)
-            , Css.property "pointer-events" "none"
-            , Css.padding2 (Css.px 6) (Css.px 9)
-            , Css.borderRadius (Css.px 5)
-            , Css.property "background-color" Colors.greyBlue900
-            , Css.property "color" Colors.white
-            , Css.property "box-shadow" ("0 2px 8px " ++ Colors.greyShadow)
-            , Css.fontSize (Css.px 12)
-            , Css.lineHeight (Css.px 17)
-            , Css.whiteSpace Css.noWrap
+                  else
+                    Css.display Css.none
+                , Css.position Css.absolute
+                , Css.bottom (Css.calc (Css.pct 100) Css.plus (Css.px 6))
+                , if centre < 70 then
+                    Css.left Css.zero
+
+                  else if centre > stripWidth - 70 then
+                    Css.right Css.zero
+
+                  else
+                    Css.batch [ Css.left (Css.pct 50), Css.transform (Css.translateX (Css.pct -50)) ]
+                , Css.zIndex (Css.int 10)
+                , Css.property "pointer-events" "none"
+                ]
             ]
-        ]
-        (List.indexedMap
-            (\i line ->
-                div
-                    [ css
-                        (if i == 0 then
-                            [ Css.fontWeight (Css.int 500) ]
+        , date = []
+        , transfers =
+            if second == Nothing then
+                [ css [ Css.display Css.none ] ]
 
-                         else
-                            [ Css.property "color" Colors.greyBlue200 ]
-                        )
-                    ]
-                    [ text line ]
-            )
-            lines
-        )
+            else
+                []
+        }
+        { root = { date = first, transfers = Maybe.withDefault "" second } }
