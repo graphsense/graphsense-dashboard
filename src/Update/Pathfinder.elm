@@ -1357,12 +1357,20 @@ updateByMsg uc msg model =
             case key of
                 "a" ->
                     let
+                        -- what the filters hide (greyed in grey mode) is
+                        -- not selectable, as `dropHiddenFromSelection` keeps
+                        -- it out of any selection
+                        hidden =
+                            model.highlighting.filter
+
                         allAddresses =
                             Dict.keys model.network.addresses
+                                |> List.filter (\a -> not (Set.member a hidden.hiddenAddresses))
                                 |> List.map MSelectedAddress
 
                         allTxs =
                             Dict.keys model.network.txs
+                                |> List.filter (\t -> not (Set.member t hidden.hiddenTxs))
                                 |> List.map MSelectedTx
 
                         allItems =
