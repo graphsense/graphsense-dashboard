@@ -69,6 +69,18 @@ equalCoords expected result =
         expected
 
 
+{-| The shared fixtures carry a value of 0, which makes every output count as
+an input (`Init.Pathfinder.Tx` splits them by the sign of the summed value).
+-}
+withNonZeroValues : Api.Data.TxUtxo -> Api.Data.TxUtxo
+withNonZeroValues tx =
+    let
+        setValue =
+            Maybe.map (List.map (\io -> { io | value = { fiatValues = [], value = 1 } }))
+    in
+    { tx | inputs = setValue tx.inputs, outputs = setValue tx.outputs }
+
+
 suite : Test
 suite =
     Test.describe "Update.Pathfinder.Network"
@@ -176,6 +188,61 @@ suite =
                     , Just ( 10, 20 + 2 * Pathfinder.nodeYOffset )
                     ]
                     [ coords Id.address1, coords Id.address2, coords Id.address3 ]
+        , Test.describe "first tx added next to an off-grid address stays on its row"
+            -- Regression test: after a drag (snap to grid is off by default)
+            -- an address can sit at any x. For some x, x + 4 - 4 /= x in
+            -- floating point, so the anchor looked like a far-away node on the
+            -- tx's row and avoidOverlappingEdges lifted the tx one row up.
+            (List.concatMap
+                (\x ->
+                    let
+                        txCoords direction apiTx =
+                            Init.init
+                                |> Network.addAddressWithPosition config (Fixed x 0) Id.address1
+                                |> Tuple.second
+                                |> Network.addTxWithPosition config (NextTo ( direction, Id.address1 )) (Api.Data.TxTxUtxo apiTx)
+                                |> Tuple.first
+                                |> (\tx -> ( tx.x, Animation.getTo tx.y ))
+                    in
+                    [ Test.test ("outgoing, address at x = " ++ String.fromFloat x) <|
+                        \_ ->
+                            txCoords Outgoing Api.tx1
+                                |> Expect.equal ( x + Pathfinder.nodeXOffset, 0 )
+                    , Test.test ("incoming, address at x = " ++ String.fromFloat x) <|
+                        \_ ->
+                            txCoords Incoming Api.tx2
+                                |> Expect.equal ( x - Pathfinder.nodeXOffset, 0 )
+                    ]
+                )
+                [ 0, 2.7, 5.55, 1.3, -7.15 ]
+            )
+        , Test.describe "first address added next to an off-grid tx stays on its row"
+            -- Same rounding issue as above, one step further: the new
+            -- address is placed at tx.x +/- nodeXOffset.
+            (List.concatMap
+                (\x ->
+                    let
+                        addressCoords direction apiTx newAddressId =
+                            Init.init
+                                |> Network.addAddressWithPosition config (Fixed x 0) Id.address1
+                                |> Tuple.second
+                                |> Network.addTxWithPosition config (NextTo ( direction, Id.address1 )) (Api.Data.TxTxUtxo apiTx)
+                                |> (\( tx, network ) -> Network.addAddressWithPosition config (NextTo ( direction, tx.id )) newAddressId network)
+                                |> Tuple.first
+                                |> (\a -> ( a.x, Animation.getTo a.y ))
+                    in
+                    [ Test.test ("outgoing, address at x = " ++ String.fromFloat x) <|
+                        \_ ->
+                            addressCoords Outgoing (withNonZeroValues Api.tx1) Id.address3
+                                |> Expect.equal ( x + Pathfinder.nodeXOffset + Pathfinder.nodeXOffset, 0 )
+                    , Test.test ("incoming, address at x = " ++ String.fromFloat x) <|
+                        \_ ->
+                            addressCoords Incoming (withNonZeroValues Api.tx2) Id.address6
+                                |> Expect.equal ( x - Pathfinder.nodeXOffset - Pathfinder.nodeXOffset, 0 )
+                    ]
+                )
+                [ 0, 1.3, 0.1, 3.3, 1.1 ]
+            )
         , Test.test "account self-loop tx + address added after: both incoming and outgoing Txs populated" <|
             \_ ->
                 -- Regression test: when a self-loop account tx (sender == recipient)
