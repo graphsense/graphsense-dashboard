@@ -316,6 +316,39 @@ suite =
                     |> App.model
                     |> .selection
                     |> Expect.equal (MultiSelect [ MSelectedAddress (addr "b") ])
+        , test "select all (Ctrl+A) leaves out what the filters hide" <|
+            \_ ->
+                let
+                    app =
+                        graph
+                            |> filter GraphFilterMsg.UserToggledHideTiny
+                            |> App.step (UserPressedHotkey "a")
+
+                    hidden =
+                        (App.model app).highlighting.filter
+
+                    selected =
+                        case (App.model app).selection of
+                            MultiSelect opts ->
+                                opts
+
+                            _ ->
+                                []
+
+                    isHidden o =
+                        case o of
+                            MSelectedAddress a ->
+                                Set.member a hidden.hiddenAddresses
+
+                            MSelectedTx t ->
+                                Set.member t hidden.hiddenTxs
+                in
+                Expect.all
+                    [ \_ -> List.filter isHidden selected |> Expect.equal []
+                    , \_ -> List.member (MSelectedAddress (addr "b")) selected |> Expect.equal True
+                    , \_ -> Set.isEmpty hidden.hiddenTxs |> Expect.equal False
+                    ]
+                    ()
         , test "a transfer added while the filter is on is filtered on arrival" <|
             \_ ->
                 graph
