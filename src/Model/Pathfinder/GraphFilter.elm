@@ -26,7 +26,7 @@ Rules:
     output.
   - An address is hidden when it has transfers on the graph but none of them
     is visible. Protected addresses (starting points, plus what the caller
-    passes: annotated, selected) are kept instead (`greyedAddresses`: drawn
+    passes: annotated) are kept instead (`greyedAddresses`: drawn
     normally, dimmed in grey mode). Addresses without any
     transfer on the graph are never touched.
   - In the aggregated tracing mode, an edge passes on its total fiat value and
