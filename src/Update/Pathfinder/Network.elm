@@ -553,8 +553,11 @@ avoidOverlappingEdges things coords =
             -- keep things which are same y-axis as coords
             things
                 |> List.filter (\th -> A.getTo th.y |> round |> (==) (round coords.y))
-                -- remove things which are direct neighbors of coords
-                |> List.filter (\th -> th.x < coords.x - nodeXOffset || th.x > coords.x + nodeXOffset)
+                -- remove things which are direct neighbors of coords. coords.x
+                -- is usually derived from a neighbor's x (x +/- nodeXOffset),
+                -- and that round trip is not exact in floating point for
+                -- off-grid x, so allow for rounding noise.
+                |> List.filter (\th -> abs (th.x - coords.x) > nodeXOffset + 0.001)
                 |> List.length
     in
     if sameY > 0 then

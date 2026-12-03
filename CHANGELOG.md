@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Fixed
 - The search placeholder in English read "Address, transaction, Actor"; actor is lower case now, like the other kinds
 - The harmless browser warning "ResizeObserver loop completed with undelivered notifications" no longer shows up as an "An unexpected error occurred" toast (seen e.g. right after the first login)
+- After an address was dragged, the first transaction (or address) added next to it sometimes landed one row higher instead of straight beside it. A floating point rounding error made the address look like a node further away on the same row
 
 ## [26.11.0] - 2026-11-25
 
