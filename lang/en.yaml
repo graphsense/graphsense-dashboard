@@ -401,10 +401,8 @@ usage limit: Usage Limit
 color: Color
 screenshot: Screenshot
 open: Open
-infobox-auto-tracing-stops-at-service: Auto tracing stops at service addresses, as
-  asset flows typically cannot be traced through these services. This limitation occurs
-  because services often act as black boxes, mixing user funds. You can still manually
-  trace outgoing transactions using the tracing options available in the side panel.
+infobox-auto-tracing-stops-at-service: "{0} belongs to a service such as an exchange. Services pool their users' funds, so the graph cannot be expanded through them. You can still follow single transactions from the side panel."
+cannot expand service: "Cannot expand a service"
 copy address ID: Copy address ID
 copy transaction ID: Copy transaction ID
 auto trace limit: Auto trace limit

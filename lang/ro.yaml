@@ -409,11 +409,8 @@ usage limit: Limită de utilizare
 color: Culoare
 screenshot: Captură de ecran
 open: Deschide
-infobox-auto-tracing-stops-at-service: Urmărirea automată se oprește la adresele de tip serviciu,
-  deoarece fluxurile de active nu pot fi de obicei urmărite prin aceste servicii. Această
-  limitare apare deoarece serviciile acționează adesea ca niște cutii negre, amestecând fondurile
-  utilizatorilor. Puteți totuși urmări manual tranzacțiile de ieșire folosind opțiunile de
-  urmărire disponibile în panoul lateral.
+infobox-auto-tracing-stops-at-service: "{0} aparține unui serviciu, de exemplu un exchange. Serviciile reunesc fondurile utilizatorilor, așa că graful nu poate fi extins prin ele. Puteți totuși urmări tranzacții individuale din panoul lateral."
+cannot expand service: "Un serviciu nu poate fi extins"
 copy address ID: Copiază ID-ul adresei
 copy transaction ID: Copiază ID-ul tranzacției
 auto trace limit: Limită urmărire automată

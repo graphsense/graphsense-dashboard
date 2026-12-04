@@ -81,7 +81,7 @@ pathFinderErrorToNotifications err =
 
         InfoError (TxTracingThroughService id exchangeLabel) ->
             Notify.infoDefault "Infobox-auto-tracing-stops-at-service"
-                |> Notify.map (Rs.s_title (Just "auto trace limit"))
+                |> Notify.map (Rs.s_title (Just "cannot expand service"))
                 |> Notify.map
                     (Rs.s_variables
                         ((Id.id id |> truncateLongIdentifier)

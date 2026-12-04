@@ -412,12 +412,8 @@ usage limit: Benutzungslimit
 color: Farbe
 screenshot: Als Bild speichern
 open: Öffnen
-infobox-auto-tracing-stops-at-service: Die automatische Nachverfolgung endet an Adressen
-  von Diensten, da die Vermögensströme in der Regel nicht über diese Dienste verfolgt
-  werden können. Diese Einschränkung ist darauf zurückzuführen, dass Dienste oft als
-  Blackboxen fungieren und Gelder von Nutzern vermischen. Sie können ausgehende Transaktionen
-  immer noch manuell verfolgen, indem Sie die im Seitenbereich verfügbaren Verfolgungsoptionen
-  verwenden.
+infobox-auto-tracing-stops-at-service: "{0} gehört zu einem Dienst wie einer Börse. Dienste bündeln die Gelder ihrer Nutzer, daher lässt sich der Graph über sie nicht erweitern. Einzelne Transaktionen können Sie weiterhin über den Seitenbereich verfolgen."
+cannot expand service: "Dienst kann nicht erweitert werden"
 copy address ID: Adress ID kopieren
 copy transaction ID: Transaktions ID kopieren
 auto trace limit: Beschränkung der Auto-Nachverfolgung
