@@ -1,13 +1,14 @@
-module View.Pathfinder.Halo exposing (Look(..), edge, node)
+module View.Pathfinder.Halo exposing (edge, node)
 
 {-| The highlight of a selected or hovered element on the Pathfinder graph: a
 light blue halo with a thin blue rim, as in the design prototype. Nodes and
-edges share it, so a selection reads the same everywhere.
+edges share it, so a selection reads the same everywhere. Search matches get
+none: the nodes that do not match are greyed out.
 
 Drawn here rather than by the generated node and edge components: their own
 highlight layers sit above the cluster ring (nodes) and carry the edge's
-gradient (edges). Swap for the generated layers once the Figma components
-have this look.
+gradient (edges). The node halo is the Figma component "Selection halo"
+(frame "Selection look"); swap it in once that frame is generated.
 
 -}
 
@@ -17,32 +18,14 @@ import Svg.Styled.Attributes exposing (css, cx, cy, rx, ry)
 import Theme.Colors as Colors
 
 
-{-| The selection itself, or the current match of the on-graph search, which
-is fainter and has a dashed rim.
--}
-type Look
-    = Selected
-    | SearchMatch
+fill : String
+fill =
+    Colors.blue100
 
 
-fill : Look -> String
-fill look =
-    case look of
-        Selected ->
-            Colors.blue100
-
-        SearchMatch ->
-            Colors.blue50
-
-
-rim : Look -> String
-rim look =
-    case look of
-        Selected ->
-            Colors.blue400
-
-        SearchMatch ->
-            Colors.blue500
+rim : String
+rim =
+    Colors.blue400
 
 
 {-| Width of the rim on each side of a halo.
@@ -54,25 +37,18 @@ rimWidth =
 
 {-| A round halo of radius `radius` around ( x, y ), to draw behind a node.
 -}
-node : Look -> { x : Float, y : Float, radius : Float } -> Svg msg
-node look { x, y, radius } =
+node : { x : Float, y : Float, radius : Float } -> Svg msg
+node { x, y, radius } =
     ellipse
         [ cx (String.fromFloat x)
         , cy (String.fromFloat y)
         , rx (String.fromFloat radius)
         , ry (String.fromFloat radius)
         , css
-            ([ Css.property "fill" (fill look)
-             , Css.property "stroke" (rim look)
-             , Css.property "stroke-width" (String.fromFloat rimWidth)
-             ]
-                ++ (if look == SearchMatch then
-                        [ Css.property "stroke-dasharray" "3 2" ]
-
-                    else
-                        []
-                   )
-            )
+            [ Css.property "fill" fill
+            , Css.property "stroke" rim
+            , Css.property "stroke-width" (String.fromFloat rimWidth)
+            ]
         ]
         []
 
@@ -87,7 +63,7 @@ edge width d =
         [ d
         , css
             [ Css.property "fill" "none" |> Css.important
-            , Css.property "stroke" (fill Selected)
+            , Css.property "stroke" fill
             , Css.property "stroke-width" (String.fromFloat width)
             , Css.property "stroke-linecap" "round"
             ]
