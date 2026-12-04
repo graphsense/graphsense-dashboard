@@ -387,12 +387,11 @@ plugin-theme-refresh:
 	$(CODEGEN_TOOL) --plugin=$(PLUGIN_NAME) --file-id=$(FIGMA_FILE_ID) --refresh --api-token=$(FIGMA_API_TOKEN)
 	$(STRIP_FIGMA_JSON) $(PLUGINS_DIR)/$(PLUGIN_NAME)/$(FIGMA_JSON)
 
+# A plugin without a Figma snapshot has nothing to generate from; this rule only
+# lets its theme target build. Make runs it only when the file is missing, so it
+# never refreshes an existing snapshot: that is plugin-theme-refresh.
 $(PLUGINS_DIR)/%/$(FIGMA_JSON):
-	@# only update an existing figma.json
-	if [ -e $(PLUGINS_DIR)/%/$(FIGMA_JSON) ]; then \
-		$(CODEGEN_TOOL) --plugin=$* --file-id=$(FIGMA_FILE_ID) --api-token=$(FIGMA_API_TOKEN) --refresh; \
-		$(STRIP_FIGMA_JSON) $@; \
-	fi
+	@:
 
 plugin-theme: check-plugin-exists $(GENERATED_THEME_THEME)/$(PLUGIN_NAME)/$(THEME_GENERATED_MARKER) setem
 
