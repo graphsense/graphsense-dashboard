@@ -28,6 +28,8 @@ GENERATE_JS=tools/generate.js
 
 CODEGEN=./codegen
 CODEGEN_TOOL=npx ts-node ./tools/codegen.js
+# drops snapshot data the generator never reads (vector networks) after a refresh
+STRIP_FIGMA_JSON=node ./tools/strip_figma_json.mjs
 CODEGEN_GENERATED=$(CODEGEN)/$(GENERATED)
 CODEGEN_RECORDSETTER=$(CODEGEN_GENERATED)/RecordSetter.elm
 CODEGEN_SRC=$(shell find codegen/src -name *.elm -type f)
@@ -370,6 +372,7 @@ theme-refresh: clean-figma-json theme
 
 $(FIGMA_JSON): 
 	$(CODEGEN_TOOL) --refresh --file-id=$(FIGMA_FILE_ID) --api-token=$(FIGMA_API_TOKEN)
+	$(STRIP_FIGMA_JSON) $(FIGMA_JSON)
 
 $(GENERATED_THEME_COLORMAPS): $(FIGMA_JSON) $(CODEGEN_CONFIG) $(CODEGEN_SRC) $(CODEGEN_RECORDSETTER)
 	$(CODEGEN_TOOL) -w="$(FIGMA_WHITELIST_FRAMES)" -c="$(FIGMA_WHITELIST_COMPONENTS)"
@@ -382,11 +385,13 @@ check-plugin-exists:
 
 plugin-theme-refresh: 
 	$(CODEGEN_TOOL) --plugin=$(PLUGIN_NAME) --file-id=$(FIGMA_FILE_ID) --refresh --api-token=$(FIGMA_API_TOKEN)
+	$(STRIP_FIGMA_JSON) $(PLUGINS_DIR)/$(PLUGIN_NAME)/$(FIGMA_JSON)
 
 $(PLUGINS_DIR)/%/$(FIGMA_JSON):
 	@# only update an existing figma.json
 	if [ -e $(PLUGINS_DIR)/%/$(FIGMA_JSON) ]; then \
 		$(CODEGEN_TOOL) --plugin=$* --file-id=$(FIGMA_FILE_ID) --api-token=$(FIGMA_API_TOKEN) --refresh; \
+		$(STRIP_FIGMA_JSON) $@; \
 	fi
 
 plugin-theme: check-plugin-exists $(GENERATED_THEME_THEME)/$(PLUGIN_NAME)/$(THEME_GENERATED_MARKER) setem
