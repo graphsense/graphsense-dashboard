@@ -255,6 +255,7 @@ surface =
     , ref Effect.Api.GetAddressTxsEffect
     , ref Effect.Api.GetEntityForAddressEffect
     , ref Effect.Api.GetTxEffect
+    , ref Effect.Api.ListRelatedAddressesEffect
     , ref Effect.Api.SearchEffect
     , ref Effect.Api.defaultSearchConfig
 
@@ -340,10 +341,13 @@ surface =
     -- Util.Css
     , ref Util.Css.alignItemsStretch
     , ref Util.Css.overrideBlack
+    , ref Util.Css.overwriteIconWithDisabledColor
     , ref Util.Css.zIndexMainValue
 
     -- Util.Data
     , ref Util.Data.isAccountLike
+    , ref Util.Data.looksLikeTxHash
+    , ref Util.Data.sumValues
     , ref Util.Data.timestampToPosix
 
     -- Util.Graph
@@ -383,6 +387,7 @@ surface =
     , ref Util.View.none
     , ref Util.View.onClickWithStop
     , ref Util.View.pointer
+    , ref Util.View.testId
     , ref Util.View.truncateLongIdentifier
     , ref Util.View.truncateLongIdentifierWithLengths
 
