@@ -269,7 +269,6 @@ view vc pc capabilities searchHighlight level address annotation =
                 [ Halo.node
                     { x = ring.x + ring.width / 2
                     , y = ring.y + ring.height / 2
-                    , radius = 33
                     }
                 ]
 

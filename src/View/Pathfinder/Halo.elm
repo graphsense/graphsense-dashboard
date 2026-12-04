@@ -1,21 +1,24 @@
-module View.Pathfinder.Halo exposing (edge, node)
+module View.Pathfinder.Halo exposing (edge, node, txHighlight)
 
 {-| The highlight of a selected or hovered element on the Pathfinder graph: a
 light blue halo with a thin blue rim, as in the design prototype. Nodes and
 edges share it, so a selection reads the same everywhere. Search matches get
 none: the nodes that do not match are greyed out.
 
-Drawn here rather than by the generated node and edge components: their own
-highlight layers sit above the cluster ring (nodes) and carry the edge's
-gradient (edges). The node halo is the Figma component "Selection halo"
-(frame "Selection look"); swap it in once that frame is generated.
+The node halos are the Figma component "Selection halo" (frame "Selection
+look"). An address draws it behind the whole node, because the generated
+node's own highlight layer sits above the cluster ring; a tx restyles its
+generated highlight ellipse with it. The edge glow stays drawn here: Figma
+would generate a fixed vector.
 
 -}
 
 import Css
-import Svg.Styled exposing (Attribute, Svg, ellipse, path)
-import Svg.Styled.Attributes exposing (css, cx, cy, rx, ry)
+import Svg.Styled exposing (Attribute, Svg, g, path)
+import Svg.Styled.Attributes exposing (css, rx, ry, transform)
 import Theme.Colors as Colors
+import Theme.Svg.SelectionLook as SelectionLook
+import Util.Graph exposing (translate)
 
 
 fill : String
@@ -23,34 +26,32 @@ fill =
     Colors.blue100
 
 
-rim : String
-rim =
-    Colors.blue400
-
-
-{-| Width of the rim on each side of a halo.
+{-| The halo behind an address node, centred on ( x, y ).
 -}
-rimWidth : Float
-rimWidth =
-    1.5
+node : { x : Float, y : Float } -> Svg msg
+node { x, y } =
+    let
+        d =
+            SelectionLook.selectionHaloNodeAddressHalo_details
+    in
+    g [ translate (x - d.width / 2) (y - d.height / 2) |> transform ]
+        [ SelectionLook.selectionHaloNodeAddress {} ]
 
 
-{-| A round halo of radius `radius` around ( x, y ), to draw behind a node.
+{-| Restyles the generated highlight ellipse of a tx node as the tx halo; the
+rim takes `rimColor` (an annotation's or a swap leg's colour, else the fill).
 -}
-node : { x : Float, y : Float, radius : Float } -> Svg msg
-node { x, y, radius } =
-    ellipse
-        [ cx (String.fromFloat x)
-        , cy (String.fromFloat y)
-        , rx (String.fromFloat radius)
-        , ry (String.fromFloat radius)
-        , css
-            [ Css.property "fill" fill
-            , Css.property "stroke" rim
-            , Css.property "stroke-width" (String.fromFloat rimWidth)
-            ]
-        ]
-        []
+txHighlight : String -> List (Attribute msg)
+txHighlight rimColor =
+    let
+        d =
+            SelectionLook.selectionHaloNodeTxHalo_details
+    in
+    [ rx (String.fromFloat (d.width / 2))
+    , ry (String.fromFloat (d.height / 2))
+    , css (List.map Css.important d.styles)
+    , css [ Css.property "stroke" rimColor |> Css.important ]
+    ]
 
 
 {-| The halo along an edge, `width` wide: a light blue band below the edge's
