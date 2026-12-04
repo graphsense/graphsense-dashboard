@@ -420,12 +420,8 @@ usage limit: Límite de uso
 color: Color
 screenshot: Captura de pantalla
 open: Abrir
-infobox-auto-tracing-stops-at-service: El rastreo automático se detiene en las direcciones
-  de servicio, ya que normalmente no se pueden rastrear los flujos de activos a través
-  de estos servicios. Esta limitación se debe a que los servicios suelen actuar como
-  cajas negras, mezclando los fondos de los usuarios. Aún así, puede rastrear manualmente
-  las transacciones salientes utilizando las opciones de rastreo disponibles en el
-  panel lateral.
+infobox-auto-tracing-stops-at-service: "{0} pertenece a un servicio como un exchange. Los servicios agrupan los fondos de sus usuarios, por lo que el grafo no puede expandirse a través de ellos. Aún puede seguir transacciones individuales desde el panel lateral."
+cannot expand service: "No se puede expandir un servicio"
 copy address ID: Copiar ID de dirección
 copy transaction ID: Copiar ID de transacción
 auto trace limit: Límite de rastreo automático

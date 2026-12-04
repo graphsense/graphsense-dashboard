@@ -20,7 +20,7 @@ import Model.Pathfinder.Address exposing (Address, AddressServiceType(..), Txs(.
 import Model.Pathfinder.ContextMenu as ContextMenu
 import Model.Pathfinder.DetailLevel as DetailLevel exposing (DetailLevel(..))
 import Model.Pathfinder.Id as Id
-import Model.Pathfinder.SearchBox exposing (Highlight(..), dimmedOpacity)
+import Model.Pathfinder.SearchBox exposing (Highlight, dimmedOpacity)
 import Msg.Pathfinder exposing (Msg(..))
 import Plugin.View
 import RecordSetter as Rs
@@ -59,13 +59,12 @@ view vc pc capabilities searchHighlight level address annotation =
             pc.highlightClusterFriends
                 && address.clusterSiblingHovered
 
-        isCurrentSearchMatch =
-            searchHighlight == CurrentMatch
-
+        -- a search match gets no halo: the nodes that do not match are
+        -- greyed out (2026-12-04)
         highlightVisible =
             pc.hideForExport
                 /= Exporting True
-                && (address.selected || isCurrentSearchMatch)
+                && address.selected
 
         hasCrosschainIcon =
             Dict.size address.networks > 1
@@ -268,15 +267,8 @@ view vc pc capabilities searchHighlight level address annotation =
                         GraphComponents.addressNodeDevHighlightColor_details
                 in
                 [ Halo.node
-                    (if address.selected then
-                        Halo.Selected
-
-                     else
-                        Halo.SearchMatch
-                    )
                     { x = ring.x + ring.width / 2
                     , y = ring.y + ring.height / 2
-                    , radius = 33
                     }
                 ]
 

@@ -35,6 +35,7 @@ import Util.Tooltip
 import Util.TooltipType
 import Util.View exposing (ifTrue, onClickWithStop)
 import View.Locale as Locale
+import View.Pathfinder.Halo as Halo
 import View.Pathfinder.Tx.Path exposing (pickPathFunction)
 import View.Pathfinder.Tx.Utils exposing (signX, toPosition)
 
@@ -172,14 +173,7 @@ view vc pc level tx accTx annotation =
                 , highlightEllipse =
                     -- a soft light blue halo; a rim only in an annotation's colour
                     -- (design review 2026-11-27); the rim keeps an annotation's colour
-                    [ rx "11"
-                    , ry "11"
-                    , css
-                        [ Css.property "fill" Colors.blue100 |> Css.important
-                        , Css.property "stroke" colorFinal |> Css.important
-                        , Css.property "stroke-width" "1" |> Css.important
-                        ]
-                    ]
+                    Halo.txHighlight colorFinal
                 , timestamp =
                     [ translate 0 offsetSecondValue |> transform ]
                 , date =

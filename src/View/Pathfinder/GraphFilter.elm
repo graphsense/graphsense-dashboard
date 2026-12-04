@@ -243,6 +243,24 @@ limitInput model =
         []
 
 
+{-| The header of a popover section: its title, and the current value on the
+right if there is one. `title` comes translated, so check-lang sees the
+literal key at the call.
+-}
+sectionHeader : String -> Maybe String -> Html Msg
+sectionHeader title value =
+    GraphFilters.filterSectionHeaderWithAttributes
+        (GraphFilters.filterSectionHeaderAttributes
+            |> Rs.s_root [ css [ Css.width (Css.pct 100) |> Css.important, Css.marginBottom (Css.px 8) ] ]
+        )
+        { root =
+            { title = title
+            , value = Maybe.withDefault "" value
+            , valueVisible = value /= Nothing
+            }
+        }
+
+
 optionChip : String -> Bool -> Msg -> Html Msg
 optionChip =
     OptionChip.view "gs-filter-asset"
@@ -421,7 +439,7 @@ assetsSection vc model =
             GraphFilter.assetsOnGraph model.config.tracingMode model.network
     in
     div []
-        [ div [ css [ Css.fontWeight (Css.int 600), Css.marginBottom (Css.px 8) ] ] [ Locale.text vc.locale "Assets" ]
+        [ sectionHeader (Locale.string vc.locale "Assets") Nothing
         , if List.isEmpty assets then
             div [ css [ Css.property "color" Colors.greyBlue500 ] ] [ Locale.text vc.locale "No transfers on the graph yet" ]
 
@@ -547,12 +565,7 @@ timeSection vc model =
                     []
     in
     div [ testId "gs-filter-time" ]
-        [ div [ css [ Css.displayFlex, Css.alignItems Css.baseline, Css.marginBottom (Css.px 8) ] ]
-            [ span [ css [ Css.flexGrow (Css.num 1), Css.fontWeight (Css.int 600) ] ] [ Locale.text vc.locale "Time" ]
-            , f.period
-                |> Maybe.map (\p -> span [ css [ Css.property "color" Colors.blue500 ] ] [ text (periodLabel vc f.timeMode p) ])
-                |> Maybe.withDefault (text "")
-            ]
+        [ sectionHeader (Locale.string vc.locale "Time") (Maybe.map (periodLabel vc f.timeMode) f.period)
         , case model.config.tracingMode of
             AggregateTracingMode ->
                 div [ css [ Css.property "color" Colors.greyBlue500 ] ]
@@ -560,11 +573,11 @@ timeSection vc model =
 
             TransactionTracingMode ->
                 div [ css [ Css.displayFlex, Css.flexDirection Css.column, Css.property "gap" "8px" ] ]
-                    [ div [ css [ Css.displayFlex, Css.property "gap" "4px" ] ]
-                        [ modeChip (Locale.string vc.locale "Any time") AnyTime
-                        , modeChip (Locale.string vc.locale "One day") OneDay
-                        , modeChip (Locale.string vc.locale "Date range") DateRange
-                        ]
+                    [ GraphFilters.timeModes
+                        { anyTime = { variant = modeChip (Locale.string vc.locale "Any time") AnyTime }
+                        , oneDay = { variant = modeChip (Locale.string vc.locale "One day") OneDay }
+                        , dateRange = { variant = modeChip (Locale.string vc.locale "Date range") DateRange }
+                        }
 
                     -- above the date fields: they appear when a drag starts,
                     -- and must not push the strip away from the pointer
