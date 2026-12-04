@@ -20,6 +20,7 @@ import Model.Locale as Locale
 import Model.Pathfinder as Pathfinder
 import Model.Pathfinder.ContextMenu as ContextMenu exposing (ContextMenu)
 import Model.Pathfinder.DetailLevel as DetailLevel
+import Model.Pathfinder.GraphFilter as GraphFilter
 import Model.Pathfinder.Id as Id exposing (Id)
 import Model.Pathfinder.Selection as Pathfinder
 import Model.Pathfinder.Tools exposing (PointerTool(..), ToolbarHovercardModel, ToolbarHovercardType(..))
@@ -54,9 +55,13 @@ import View.Locale as Locale
 import View.Pathfinder.AddressDetails as AddressDetails
 import View.Pathfinder.ContextMenuItem as ContextMenuItem
 import View.Pathfinder.ConversionDetails as ConversionDetails
+import View.Pathfinder.GraphFilter as GraphFilterView
 import View.Pathfinder.Network as Network
+import View.Pathfinder.Overview as OverviewView
 import View.Pathfinder.RelationDetails as RelationDetails
 import View.Pathfinder.SearchBox as OnGraphSearchView
+import View.Pathfinder.SelectionStats as SelectionStatsView
+import View.Pathfinder.SelectionToolbar as SelectionToolbarView
 import View.Pathfinder.ShortcutHints as ShortcutHints
 import View.Pathfinder.Toolbar as Toolbar
 import View.Pathfinder.TxDetails as TxDetails
@@ -85,6 +90,15 @@ view pluginStates vc model =
     , topCenterPanel pluginStates vc gc model
     , topRightPanel pluginStates vc model
     , bottomCenterPanel vc model
+    , vc.size
+        |> Maybe.map (OverviewView.view vc model)
+        |> Maybe.withDefault none
+    , case ( model.selection, vc.size ) of
+        ( Pathfinder.MultiSelect selection, Just dim ) ->
+            SelectionToolbarView.view vc model selection dim
+
+        _ ->
+            none
     , OnGraphSearchView.view vc model.onGraphSearch
     , Util.Tooltip.view vc model
         |> Tooltip.view (Util.Tooltip.tooltipConfig vc TooltipMsg) model.tooltip
@@ -499,12 +513,15 @@ topCenterPanel pluginStates vc gc model =
                 , export =
                     ExportCSV.isDownloading model.exportCSVGraph
                         || (model.exportImage /= Nothing)
+                , activeFilters = GraphFilter.activeCount model.graphFilter
+                , filterOpen = Maybe.map Tuple.first model.toolbarHovercard == Just Filter
                 }
             ]
         , div
             [ css [ Css.property "pointer-events" "all", Css.position Css.relative, Css.overflow Css.visible ] ]
             [ graphActionsView vc gc model
             ]
+        , GraphFilterView.statusRow vc model
         ]
 
 
@@ -513,6 +530,9 @@ toolbarHovercardView vc m ( hcid, hc ) =
     case ( hcid, m.selection ) of
         ( Settings, _ ) ->
             settingsHovercardView vc m hc
+
+        ( Filter, _ ) ->
+            GraphFilterView.popover vc m hc
 
         ( Annotation, Pathfinder.SelectedAddress id ) ->
             annotationHovercardView vc [ id ] (Annotations.getAnnotation id m.annotations) hc
@@ -658,7 +678,12 @@ settingsHovercardView vc pm hc =
 topRightPanel : ModelState -> View.Config -> Pathfinder.Model -> Html Msg
 topRightPanel pluginStates vc model =
     div [ Css.topRightPanelStyle vc |> css ]
-        [ detailsView pluginStates vc model
+        [ case model.selection of
+            Pathfinder.MultiSelect selection ->
+                SelectionStatsView.view vc model selection
+
+            _ ->
+                detailsView pluginStates vc model
         ]
 
 
@@ -924,8 +949,8 @@ graphSvg vc gc model dim =
                     )
                 ]
                 dim
-        , Network.relations vc gc detail model.hovered model.selection model.onGraphSearch model.annotations model.network.txs model.network.aggEdges model.network.conversions
-        , Svg.lazy7 Network.addresses vc gc detail model.networkCapabilities model.onGraphSearch model.annotations model.network.addresses
+        , Network.relations vc gc detail model.hovered model.selection model.highlighting model.annotations model.network.txs model.network.aggEdges model.network.conversions
+        , Svg.lazy7 Network.addresses vc gc detail model.networkCapabilities model.highlighting model.annotations model.network.addresses
         , drawDragSelector vc model
 
         -- , rect [ fill "red", width "3", height "3", x "0", y "0" ] [] -- Mark zero point in coordinate system

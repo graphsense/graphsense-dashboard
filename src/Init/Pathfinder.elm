@@ -14,7 +14,10 @@ import Model.NetworkCapabilities as NetworkCapabilities
 import Model.Pathfinder exposing (Hovered(..), Model)
 import Model.Pathfinder.CheckingNeighbors as CheckingNeighbors
 import Model.Pathfinder.Colors as Colors
+import Model.Pathfinder.GraphFilter as GraphFilter
+import Model.Pathfinder.Highlighting as Highlighting
 import Model.Pathfinder.Network as Network
+import Model.Pathfinder.Overview as Overview
 import Model.Pathfinder.SearchBox as SearchBox
 import Model.Pathfinder.Selection exposing (Selection(..))
 import Model.Pathfinder.Tools exposing (PointerTool(..))
@@ -25,8 +28,15 @@ import Util.Annotations as Annotations
 import Util.EventualMessages as EventualMessages
 
 
-init : { x | snapToGrid : Maybe Bool, highlightClusterFriends : Maybe Bool, tracingMode : Maybe TracingMode, avoidOverlapingNodes : Maybe Bool, recentSearches : List Model.Search.ResultLine } -> ( Model, Cmd Msg )
+init : { x | snapToGrid : Maybe Bool, highlightClusterFriends : Maybe Bool, tracingMode : Maybe TracingMode, avoidOverlapingNodes : Maybe Bool, graphFilterLimit : Maybe Float, overviewHidden : Maybe Bool, recentSearches : List Model.Search.ResultLine } -> ( Model, Cmd Msg )
 init us =
+    let
+        graphFilterInit =
+            GraphFilter.init
+
+        overviewInit =
+            Overview.init
+    in
     ( { route = Route.Root
       , network = Network.init
       , actors = Dict.empty
@@ -40,6 +50,18 @@ init us =
       , hovered = NoHover
       , search = Search.initWithRecents (Search.initSearchAddressAndTxs Nothing) us.recentSearches
       , onGraphSearch = SearchBox.empty
+      , graphFilter =
+            us.graphFilterLimit
+                |> Maybe.map (\limit -> { graphFilterInit | limit = limit })
+                |> Maybe.withDefault graphFilterInit
+      , highlighting = Highlighting.init
+      , filterInputs = Nothing
+      , overview =
+            if us.overviewHidden == Just True then
+                { overviewInit | visibility = Overview.Hidden }
+
+            else
+                overviewInit
       , dragging = NoDragging
       , draggingAggEdgeLabel = Nothing
       , draggingConversionNode = Nothing
@@ -58,6 +80,8 @@ init us =
       , modPressed = False
       , modKeyPressCount = 0
       , showShortcutHints = False
+      , openSelectionLists = []
+      , selectedTxsSort = Nothing
       , showModSelecting = False
       , isDirty = False
       , helpDropdownOpen = False

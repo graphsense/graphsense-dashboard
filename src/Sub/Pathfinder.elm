@@ -11,6 +11,7 @@ import Model.Pathfinder exposing (Details(..), Model)
 import Msg.ExportDialog exposing (Msg(..))
 import Msg.Pathfinder exposing (Msg(..))
 import Msg.Pathfinder.AddressDetails
+import Msg.Pathfinder.GraphFilter as GraphFilterMsg
 import Msg.Pathfinder.RelationDetails
 import Msg.Pathfinder.TxDetails
 import Ports
@@ -183,6 +184,13 @@ subscriptions model =
 
         _ ->
             Browser.Events.onMouseUp (Decode.succeed UserReleasesMouseButton)
+    , if model.graphFilter.stripDrag == Nothing then
+        Sub.none
+
+      else
+        -- a drag on the activity strip ends wherever the button comes up;
+        -- a release on a bar stops there and never gets here
+        Browser.Events.onMouseUp (Decode.succeed (GraphFilterMsg GraphFilterMsg.UserReleasedStrip))
     , Transform.subscriptions AnimationFrameDeltaForTransform model.transform
 
     -- All shortcuts are handled here; for those with a browser default (Ctrl+F,

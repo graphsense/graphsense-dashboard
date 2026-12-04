@@ -14,6 +14,7 @@ import Util.Pathfinder.Shortcuts as Shortcuts
 import Util.View exposing (onClickWithStop, testId)
 import Util.View.Loadingspinner as Loadingspinner
 import View.Locale as Locale
+import View.Pathfinder.GraphFilter as GraphFilterView
 
 
 type alias Config =
@@ -26,6 +27,8 @@ type alias Config =
     , exportName : String
     , alignHorizontalDisabled : Bool
     , export : Bool
+    , activeFilters : Int
+    , filterOpen : Bool
     }
 
 
@@ -81,10 +84,6 @@ view vc config =
                 (css (highlightBackground Select)
                     :: iconsAttr "gs-toolbar-select" "selection Tool" False UserClickedSelectionTool
                 )
-            |> Rs.s_iconsDisplayConfiguration
-                (id (toolbarHovercardTypeToId Settings)
-                    :: iconsAttr "gs-toolbar-display-settings" "Display settings" False (ChangedDisplaySettingsMsg UserClickedToggleDisplaySettings)
-                )
             |> Rs.s_iconsCenterGraph
                 (iconsAttr "gs-toolbar-center" "center graph" False UserClickedFitGraph)
             |> Rs.s_iconsSave
@@ -116,6 +115,23 @@ view vc config =
                         ]
          in
          SettingsComponents.toolbarInstances
+            |> Rs.s_graphFilter
+                (Just (GraphFilterView.toolbarButton vc { activeFilters = config.activeFilters, open = config.filterOpen }))
+            |> Rs.s_iconsDisplayConfiguration
+                (Just
+                    (Icons.iconsDisplayConfigurationWithAttributes
+                        (Icons.iconsDisplayConfigurationAttributes
+                            |> Rs.s_root
+                                (id (toolbarHovercardTypeToId Settings)
+                                    :: iconsAttr "gs-toolbar-display-settings" "Display settings" False (ChangedDisplaySettingsMsg UserClickedToggleDisplaySettings)
+                                )
+                            -- the icon's own fill is the sidebar's near
+                            -- black; the toolbar draws its icons grey
+                            |> Rs.s_combinedShape [ css [ Css.property "fill" Theme.Colors.greyBlue500 |> Css.important ] ]
+                        )
+                        {}
+                    )
+                )
             |> Rs.s_iconsExport
                 (if config.export then
                     Just ls
@@ -142,5 +158,10 @@ view vc config =
                     )
                     { root = { state = Icons.IconsUndoStateActive } }
             }
-        , root = { highlightVisible = False }
+
+        -- the filter button comes whole through the graphFilter slot; these
+        -- only feed the generated default, which is never drawn
+        , countBadge = { count = String.fromInt config.activeFilters }
+        , graphFilter = { badgeVisible = config.activeFilters > 0 }
+        , root = { highlightVisible = False, graphFilterVisible = True }
         }

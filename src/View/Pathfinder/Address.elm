@@ -20,7 +20,7 @@ import Model.Pathfinder.Address exposing (Address, AddressServiceType(..), Txs(.
 import Model.Pathfinder.ContextMenu as ContextMenu
 import Model.Pathfinder.DetailLevel as DetailLevel exposing (DetailLevel(..))
 import Model.Pathfinder.Id as Id
-import Model.Pathfinder.SearchBox exposing (Highlight(..), dimmedOpacity)
+import Model.Pathfinder.SearchBox exposing (Highlight, dimmedOpacity)
 import Msg.Pathfinder exposing (Msg(..))
 import Plugin.View
 import RecordSetter as Rs
@@ -41,6 +41,7 @@ import Util.View exposing (none, onClickWithStop, testId, testKey, truncateLongI
 import Util.View.Loadingspinner as Loadingspinner
 import View.CurrencyMeta as CurrencyMeta
 import View.Locale as Locale
+import View.Pathfinder.Halo as Halo
 
 
 view : View.Config -> Pathfinder.Config -> NetworkCapabilities -> Highlight -> DetailLevel -> Address -> Maybe Annotations.AnnotationItem -> Svg Msg
@@ -58,13 +59,12 @@ view vc pc capabilities searchHighlight level address annotation =
             pc.highlightClusterFriends
                 && address.clusterSiblingHovered
 
-        isCurrentSearchMatch =
-            searchHighlight == CurrentMatch
-
+        -- a search match gets no halo: the nodes that do not match are
+        -- greyed out (2026-12-04)
         highlightVisible =
             pc.hideForExport
                 /= Exporting True
-                && (address.selected || isCurrentSearchMatch)
+                && address.selected
 
         hasCrosschainIcon =
             Dict.size address.networks > 1
@@ -257,6 +257,23 @@ view vc pc capabilities searchHighlight level address annotation =
                     (Util.Tooltip.tooltipConfig vc TooltipMsg
                         |> Tooltip.withOpenDelay 100
                     )
+
+        -- as in the design prototype: bigger than the cluster ring, behind
+        -- it and the node (design review 2026-11-27)
+        halo =
+            if highlightVisible then
+                let
+                    ring =
+                        GraphComponents.addressNodeDevHighlightColor_details
+                in
+                [ Halo.node
+                    { x = ring.x + ring.width / 2
+                    , y = ring.y + ring.height / 2
+                    }
+                ]
+
+            else
+                []
     in
     g
         ([ translate
@@ -322,14 +339,17 @@ view vc pc capabilities searchHighlight level address annotation =
                         address.id
                             |> Id.id
                             |> truncateLongIdentifierWithLengths 8 4
-                , highlightVisible = highlightVisible
+
+                -- the generated ring sits above the cluster ring; the halo
+                -- is drawn behind the whole node instead, see `halo`
+                , highlightVisible = False
                 , clusterVisible = (address.clusterColor /= Nothing) && pc.highlightClusterFriends
                 , expandLeftVisible = expandVisible Incoming
                 , expandRightVisible = expandVisible Outgoing
                 , mainIconInstance = toNodeIcon address
                 , exchangeLabel = nodeLabel |> Maybe.withDefault ""
                 , exchangeLabelVisible = nodeLabel /= Nothing
-                , isStartingPoint = address.isStartingPoint || (pc.hideForExport /= Exporting True && address.selected)
+                , isStartingPoint = address.isStartingPoint
                 , icon1Visible = iconVisible icons 0
                 , icon1Instance = iconInstance icons 0
                 , icon2Visible = iconVisible icons 1
@@ -405,18 +425,17 @@ view vc pc capabilities searchHighlight level address annotation =
                 }
             , iconsNodeMarker =
                 { variant =
-                    case ( address.selected || isCurrentSearchMatch, address.isStartingPoint ) of
-                        ( True, _ ) ->
-                            Icons.iconsNodeMarkerPurposeSelectedNode {}
+                    -- no marker for the selection or the current search
+                    -- match, the ring shows it (design review 2026-11-27)
+                    if address.isStartingPoint then
+                        Icons.iconsNodeMarkerPurposeStartingPoint {}
 
-                        ( False, False ) ->
-                            text ""
-
-                        ( False, True ) ->
-                            Icons.iconsNodeMarkerPurposeStartingPoint {}
+                    else
+                        text ""
                 }
             }
             :: label
+            |> (++) halo
         )
 
 

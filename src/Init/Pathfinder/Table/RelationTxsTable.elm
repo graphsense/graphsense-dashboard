@@ -26,7 +26,7 @@ init uc txsFilter ( mn, mx ) assets =
             |> TransactionFilter.init
             |> TransactionFilter.withDateRangePicker uc.locale mn mx
             |> (assets
-                    |> Maybe.map TransactionFilter.withAssetSelectBox
+                    |> Maybe.map TransactionFilter.withAssetChips
                     |> Maybe.withDefault identity
                )
     }

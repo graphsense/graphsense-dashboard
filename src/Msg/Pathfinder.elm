@@ -14,9 +14,12 @@ import Model.Pathfinder.ConversionEdge exposing (ConversionEdge)
 import Model.Pathfinder.Deserialize exposing (Deserializing)
 import Model.Pathfinder.Id exposing (Id, TxsFilterId)
 import Model.Pathfinder.Network exposing (FindPosition)
+import Model.Pathfinder.Selection exposing (SelectionList)
 import Model.Pathfinder.Tx exposing (Tx)
 import Msg.Pathfinder.AddressDetails as AddressDetails
 import Msg.Pathfinder.ConversionDetails as ConversionDetails
+import Msg.Pathfinder.GraphFilter as GraphFilter
+import Msg.Pathfinder.Overview as Overview
 import Msg.Pathfinder.RelationDetails as RelationDetails
 import Msg.Pathfinder.SearchBox as OnGraphSearch
 import Msg.Pathfinder.TxDetails as TxDetails
@@ -24,6 +27,7 @@ import Msg.Search as Search
 import Plugin.Msg as Plugin
 import Route.Pathfinder exposing (Route)
 import Set exposing (Set)
+import Table
 import Time
 import Update.Pathfinder.WorkflowNextTxByTime as WorkflowNextTxByTime
 import Update.Pathfinder.WorkflowNextUtxoTx as WorkflowNextUtxoTx
@@ -72,6 +76,8 @@ type Msg
     | UserClickedUndo
     | UserClickedRedo
     | UserClosedDetailsView
+    | UserToggledSelectionList SelectionList
+    | UserSortedSelectedTxs Table.State
     | UserPressedModKey
     | UserReleasedModKey
     | RuntimeModKeyHeld Int
@@ -107,6 +113,8 @@ type Msg
     | SearchMsg Search.Msg
     | UserPressedSearchHotkey
     | OnGraphSearchMsg OnGraphSearch.Msg
+    | GraphFilterMsg GraphFilter.Msg
+    | OverviewMsg Overview.Msg
     | NoOp
     | BrowserGotActor String Api.Data.Actor
       -- opening the actor dialog: a click on an actor (label, chip, tooltip

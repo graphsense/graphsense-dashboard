@@ -70,6 +70,12 @@ shallPushHistory msg _ =
         UserClosedDetailsView ->
             False
 
+        UserToggledSelectionList _ ->
+            False
+
+        UserSortedSelectedTxs _ ->
+            False
+
         UserPressedModKey ->
             False
 
@@ -303,6 +309,14 @@ shallPushHistory msg _ =
             False
 
         OnGraphSearchMsg _ ->
+            False
+
+        -- view state: filters are not part of undo/redo
+        GraphFilterMsg _ ->
+            False
+
+        -- moves the view only
+        OverviewMsg _ ->
             False
 
         BrowserGotActor _ _ ->

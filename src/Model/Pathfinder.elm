@@ -20,12 +20,15 @@ import Model.Pathfinder.Colors exposing (ScopedColorAssignment)
 import Model.Pathfinder.ContextMenu exposing (ContextMenu)
 import Model.Pathfinder.ConversionDetails exposing (ConversionDetailsModel)
 import Model.Pathfinder.Deserialize exposing (DeserializedThing)
+import Model.Pathfinder.GraphFilter as GraphFilter
+import Model.Pathfinder.Highlighting exposing (Highlighting)
 import Model.Pathfinder.History.Entry as Entry
 import Model.Pathfinder.Id exposing (Id, TxsFilterId)
 import Model.Pathfinder.Network exposing (Network, NetworkConditions)
+import Model.Pathfinder.Overview as Overview
 import Model.Pathfinder.RelationDetails as RelationDetails
 import Model.Pathfinder.SearchBox as SearchBox
-import Model.Pathfinder.Selection exposing (MultiSelectOptions(..), Selection(..))
+import Model.Pathfinder.Selection exposing (MultiSelectOptions(..), Selection(..), SelectionList)
 import Model.Pathfinder.Tools exposing (PointerTool(..), ToolbarHovercardModel)
 import Model.Pathfinder.Tx as Tx exposing (Tx)
 import Model.Pathfinder.TxDetails as TxDetails
@@ -33,6 +36,7 @@ import Model.Search as Search
 import Msg.Pathfinder exposing (Msg)
 import RemoteData exposing (WebData)
 import Route.Pathfinder exposing (Route)
+import Table
 import Theme.Svg.GraphComponents as GraphComponents
 import Tuple
 import Util.Annotations exposing (AnnotationModel)
@@ -83,6 +87,14 @@ type alias Model =
     , hovered : Hovered
     , search : Search.Model
     , onGraphSearch : SearchBox.Model
+    , graphFilter : GraphFilter.Model
+
+    -- derived from onGraphSearch and graphFilter, see Model.Pathfinder.Highlighting
+    , highlighting : Highlighting
+
+    -- what `highlighting.filter` was computed from, see GraphFilter.inputs
+    , filterInputs : Maybe GraphFilter.Inputs
+    , overview : Overview.Model
     , transform : Transform.Model Id
     , history : History.Model Entry.Model
     , details : Maybe Details
@@ -92,6 +104,8 @@ type alias Model =
     , modPressed : Bool
     , modKeyPressCount : Int -- see RuntimeModKeyHeld
     , showShortcutHints : Bool
+    , openSelectionLists : List SelectionList -- multi-selection panel lists shown
+    , selectedTxsSort : Maybe Table.State -- multi-selection panel tx list; Nothing: newest first
     , showModSelecting : Bool -- see shownPointerTool
     , isDirty : Bool
     , helpDropdownOpen : Bool

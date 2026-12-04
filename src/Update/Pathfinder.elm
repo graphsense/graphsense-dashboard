@@ -54,9 +54,11 @@ import Model.Pathfinder.ContextMenu as ContextMenu
 import Model.Pathfinder.ConversionEdge as ConversionEdge
 import Model.Pathfinder.Deserialize exposing (Deserialized)
 import Model.Pathfinder.Error exposing (Error(..), InfoError(..))
+import Model.Pathfinder.GraphFilter as GraphFilter
 import Model.Pathfinder.History.Entry as Entry
 import Model.Pathfinder.Id as Id exposing (Id, TxsFilterId(..))
 import Model.Pathfinder.Network as Network exposing (FindPosition(..), Network)
+import Model.Pathfinder.Overview as Overview
 import Model.Pathfinder.RelationDetails as RelationDetails
 import Model.Pathfinder.SearchBox as OnGraphSearch
 import Model.Pathfinder.Selection exposing (MultiSelectOptions(..), Selection(..))
@@ -76,6 +78,8 @@ import Msg.Pathfinder
         )
 import Msg.Pathfinder.AddressDetails as AddressDetails
 import Msg.Pathfinder.ConversionDetails as ConversionDetails
+import Msg.Pathfinder.GraphFilter as GraphFilterMsg
+import Msg.Pathfinder.Overview as OverviewMsg
 import Msg.Pathfinder.RelationDetails as RelationDetails
 import Msg.Pathfinder.SearchBox as OnGraphSearchMsg
 import Msg.Pathfinder.TxDetails as TxDetails
@@ -103,6 +107,7 @@ import Update.Pathfinder.Address as PathfinderAddress
 import Update.Pathfinder.AddressDetails as AddressDetails
 import Update.Pathfinder.AggEdge as AggEdge
 import Update.Pathfinder.ConversionDetails as ConversionDetails
+import Update.Pathfinder.GraphFilter as GraphFilterUpdate
 import Update.Pathfinder.Network as Network exposing (ingestAddresses, ingestAggEdges, ingestTxs)
 import Update.Pathfinder.Node as Node
 import Update.Pathfinder.RelationDetails as RelationDetails
@@ -227,6 +232,7 @@ update uc msg model =
                 |> and (syncSidePanel uc)
                 |> and dispatchEventualMessages
                 |> and refreshSearchMatches
+                |> and (refreshHighlighting uc model)
                 |> and (closeSearchOnNodeClick msg)
                 |> and (closeTooltip msg)
     in
@@ -390,6 +396,225 @@ conversionAssetRegistrations c =
 refreshSearchMatches : Model -> ( Model, List Effect )
 refreshSearchMatches model =
     n { model | onGraphSearch = OnGraphSearchUpdate.refreshMatches (searchContext model) model.onGraphSearch }
+
+
+openToolbarHovercard : ToolbarHovercardType -> Model -> ( Model, List Effect )
+openToolbarHovercard hovercardType model =
+    toolbarHovercardTypeToId hovercardType
+        |> Hovercard.init
+        |> mapFirst (\hcm -> model |> s_toolbarHovercard (Just ( hovercardType, hcm )))
+        |> mapSecond
+            (Cmd.map
+                ToolbarHovercardMsg
+                >> CmdEffect
+                >> List.singleton
+            )
+
+
+{-| Rebuild `model.highlighting` from the search and the filters. Replaced only
+when it changed, so the lazily rendered graph layers keep their memoization.
+
+`before` is the model before the message: transactions (or aggregated edges)
+it did not have and that the filters hide at once get a notification, so an
+expand that seems to do nothing explains itself.
+
+-}
+refreshHighlighting : Update.Config -> Model -> Model -> ( Model, List Effect )
+refreshHighlighting uc before model =
+    let
+        filterConfig =
+            { fiatCode = uc.preferredFiatCurrency
+            , tracingMode = model.config.tracingMode
+            , protected = protectedFromFilter model
+            }
+
+        -- no filter, nothing to compare: `apply` returns at once
+        inputs =
+            if GraphFilter.isActive model.graphFilter then
+                Just (GraphFilter.inputs filterConfig model.graphFilter model.network)
+
+            else
+                Nothing
+
+        next =
+            { search = searchHighlight model
+            , filter =
+                if inputs /= Nothing && inputs == model.filterInputs then
+                    model.highlighting.filter
+
+                else
+                    GraphFilter.apply filterConfig model.graphFilter model.network
+            , showHidden = model.graphFilter.showHiddenGrey
+            }
+
+        newlyHidden =
+            if model.graphFilter /= before.graphFilter then
+                0
+
+            else
+                (Set.toList next.filter.hiddenTxs
+                    |> List.filter (\id -> not (Dict.member id before.network.txs))
+                    |> List.length
+                )
+                    + (Set.toList next.filter.hiddenAggEdges
+                        |> List.filter (\key -> not (Dict.member key before.network.aggEdges))
+                        |> List.length
+                      )
+
+        notice =
+            if newlyHidden == 0 then
+                []
+
+            else
+                [ -- design notes 2026-12-01: the second line names the
+                  -- filter when only one is on
+                  (case ( model.graphFilter.hideTiny, model.graphFilter.period /= Nothing, not (Set.isEmpty model.graphFilter.excludedAssets) ) of
+                    ( False, True, False ) ->
+                        "Check the time filter."
+
+                    ( True, False, False ) ->
+                        "Check the value filter."
+
+                    ( False, False, True ) ->
+                        "Check the asset filter."
+
+                    _ ->
+                        "Check your filters."
+                  )
+                    |> Notification.infoDefault
+                    |> Notification.map
+                        (s_title
+                            (Just
+                                (if newlyHidden == 1 then
+                                    "1 new transaction is hidden"
+
+                                 else
+                                    "{0} new transactions are hidden"
+                                )
+                            )
+                        )
+                    |> Notification.map (s_variables [ String.fromInt newlyHidden ])
+                    |> Notification.map (s_isEphemeral True)
+                    |> Notification.map (s_showClose False)
+                    |> ShowNotificationEffect
+                ]
+    in
+    ( if next == model.highlighting then
+        { model | filterInputs = inputs }
+
+      else
+        { model | highlighting = next, filterInputs = inputs }
+            |> dropHiddenFromSelection next.filter
+    , notice
+    )
+
+
+{-| What the graph highlights for search.
+
+The on-graph search (Ctrl+F) while it has a query, as before: matches
+highlighted, everything else greyed, also when nothing matches.
+
+Otherwise the main search bar, while its dropdown is open: nodes already on
+the graph that match the query are highlighted and the rest greyed, but only
+when something matches. A query that matches nothing on the graph is usually
+an address to add, so it greys out nothing.
+
+-}
+searchHighlight : Model -> OnGraphSearch.Model
+searchHighlight model =
+    let
+        ctrlF =
+            model.onGraphSearch
+
+        mainQuery =
+            Search.query model.search |> String.trim
+
+        base =
+            OnGraphSearch.empty
+    in
+    if ctrlF.visible && not (String.isEmpty (String.trim ctrlF.query)) then
+        ctrlF
+
+    else if model.search.visible && not (String.isEmpty mainQuery) then
+        case OnGraphSearchUpdate.matchesFor (searchContext model) mainQuery of
+            [] ->
+                base
+
+            matches ->
+                { base | visible = True, query = mainQuery, matches = matches, matchSet = Set.fromList matches }
+
+    else
+        base
+
+
+{-| Addresses a filter greys instead of hiding: annotated ones (starting
+points are handled by the filter itself). A selection protects nothing: a
+selected node the filters hide leaves the selection instead, see
+`dropHiddenFromSelection`.
+-}
+protectedFromFilter : Model -> Set Id
+protectedFromFilter model =
+    Annotations.toList model.annotations
+        |> List.map Tuple.first
+        |> Set.fromList
+
+
+{-| Takes what the filters hide out of the selection, so no details panel or
+selection toolbar points at something that is not on the graph.
+-}
+dropHiddenFromSelection : GraphFilter.Result -> Model -> Model
+dropHiddenFromSelection hidden model =
+    let
+        isHidden o =
+            case o of
+                MSelectedAddress a ->
+                    Set.member a hidden.hiddenAddresses
+
+                MSelectedTx t ->
+                    Set.member t hidden.hiddenTxs
+
+        unselectOne o nw =
+            case o of
+                MSelectedAddress a ->
+                    unselectAddress a nw
+
+                MSelectedTx t ->
+                    Network.updateTx t (s_selected False) nw
+
+        clear =
+            unselect model |> Tuple.first
+    in
+    case model.selection of
+        SelectedAddress a ->
+            if isHidden (MSelectedAddress a) then
+                clear
+
+            else
+                model
+
+        SelectedTx t ->
+            if isHidden (MSelectedTx t) then
+                clear
+
+            else
+                model
+
+        MultiSelect opts ->
+            case List.partition isHidden opts of
+                ( [], _ ) ->
+                    model
+
+                ( _, [] ) ->
+                    clear
+
+                ( gone, kept ) ->
+                    { model
+                        | selection = MultiSelect kept
+                        , network = List.foldl unselectOne model.network gone
+                    }
+
+        _ ->
+            model
 
 
 searchContext : Model -> OnGraphSearchUpdate.Context
@@ -936,6 +1161,64 @@ updateByMsg uc msg model =
             )
                 |> and (panToCurrentMatch uc Nothing)
 
+        OverviewMsg ovMsg ->
+            let
+                overview =
+                    model.overview
+
+                centerOn p =
+                    let
+                        current =
+                            Transform.getCurrent model.transform
+                    in
+                    Transform.move { current | x = p.x, y = p.y } model.transform
+            in
+            case ovMsg of
+                OverviewMsg.UserPressedOverview p ->
+                    n { model | overview = { overview | dragging = True }, transform = centerOn p }
+
+                OverviewMsg.UserDraggedOverview p ->
+                    if overview.dragging then
+                        n { model | transform = centerOn p }
+
+                    else
+                        n model
+
+                OverviewMsg.UserReleasedOverview ->
+                    n { model | overview = { overview | dragging = False } }
+
+                OverviewMsg.UserClickedHideOverview ->
+                    n { model | overview = { overview | visibility = Overview.Hidden, dragging = False } }
+
+                OverviewMsg.UserClickedShowOverview ->
+                    n { model | overview = { overview | visibility = Overview.Shown } }
+
+        GraphFilterMsg gfMsg ->
+            let
+                updated =
+                    { model | graphFilter = GraphFilterUpdate.update uc.locale.zone gfMsg model.graphFilter }
+
+                filterOpen =
+                    Maybe.map Tuple.first model.toolbarHovercard == Just Filter
+            in
+            case gfMsg of
+                GraphFilterMsg.UserClickedToggleFilter ->
+                    if filterOpen then
+                        n { updated | toolbarHovercard = Nothing }
+
+                    else
+                        openToolbarHovercard Filter updated
+
+                GraphFilterMsg.UserClickedCloseFilter ->
+                    if filterOpen then
+                        n { updated | toolbarHovercard = Nothing }
+
+                    else
+                        n updated
+
+                _ ->
+                    n updated
+
         OnGraphSearchMsg sbMsg ->
             let
                 previousMatch =
@@ -1070,12 +1353,20 @@ updateByMsg uc msg model =
             case key of
                 "a" ->
                     let
+                        -- what the filters hide (greyed in grey mode) is
+                        -- not selectable, as `dropHiddenFromSelection` keeps
+                        -- it out of any selection
+                        hidden =
+                            model.highlighting.filter
+
                         allAddresses =
                             Dict.keys model.network.addresses
+                                |> List.filter (\a -> not (Set.member a hidden.hiddenAddresses))
                                 |> List.map MSelectedAddress
 
                         allTxs =
                             Dict.keys model.network.txs
+                                |> List.filter (\t -> not (Set.member t hidden.hiddenTxs))
                                 |> List.map MSelectedTx
 
                         allItems =
@@ -1474,9 +1765,24 @@ updateByMsg uc msg model =
                         |> Tuple.mapFirst (\s -> s_search s model)
                         |> Tuple.mapSecond (List.map Pathfinder.SearchEffect)
 
+        UserToggledSelectionList list ->
+            n
+                { model
+                    | openSelectionLists =
+                        if List.member list model.openSelectionLists then
+                            List.filter ((/=) list) model.openSelectionLists
+
+                        else
+                            list :: model.openSelectionLists
+                }
+
+        UserSortedSelectedTxs state ->
+            n { model | selectedTxsSort = Just state }
+
         UserClosedDetailsView ->
-            { model | details = Nothing, selection = NoSelection }
-                |> n
+            -- unmark the selected nodes too: resetting only `selection` left
+            -- them drawn as selected, stuck (multi-selection toolbar's clear)
+            unselect model
 
         TxDetailsMsg (TxDetails.UserClickedTxInSubTxsTable tx) ->
             addOrRemoveTx (Just (Id.init tx.network tx.fromAddress)) (Id.init tx.network tx.identifier) model
@@ -6373,6 +6679,11 @@ multiSelect m sel keepOld =
 
         liftedNewSelection =
             case newSelection of
+                -- nothing in the box, or select all on an empty graph: no
+                -- selection rather than a panel saying "0 selected"
+                [] ->
+                    NoSelection
+
                 x :: [] ->
                     case x of
                         MSelectedAddress id ->
@@ -6587,6 +6898,8 @@ fromDeserialized uc deserialized model =
                 , highlightClusterFriends = Just model.config.highlightClusterFriends
                 , tracingMode = Just model.config.tracingMode
                 , avoidOverlapingNodes = Just model.config.avoidOverlapingNodes
+                , graphFilterLimit = Just model.graphFilter.limit
+                , overviewHidden = Just (model.overview.visibility == Overview.Hidden)
                 , recentSearches = model.search.recentSearches
                 }
     in

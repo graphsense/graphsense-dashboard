@@ -9,11 +9,12 @@ module Model.Pathfinder.SearchBox exposing
     , inputId
     )
 
+import Css
 import List.Extra
 import Model.Pathfinder.Id exposing (Id)
 import Set exposing (Set)
 import Svg.Styled exposing (Attribute)
-import Svg.Styled.Attributes exposing (opacity)
+import Svg.Styled.Attributes exposing (css, opacity)
 
 
 type alias Model =
@@ -29,6 +30,9 @@ type Highlight
     = NoHighlight
     | Dimmed
     | CurrentMatch
+      -- hidden by the on-graph filters, drawn because "grey out instead
+      -- of hiding" is on
+    | FilteredOut
 
 
 inputId : String
@@ -40,11 +44,15 @@ inputId =
 -}
 dimmedOpacity : Highlight -> List (Attribute msg)
 dimmedOpacity highlight =
-    if highlight == Dimmed then
-        [ opacity "0.25" ]
+    case highlight of
+        Dimmed ->
+            [ opacity "0.25" ]
 
-    else
-        []
+        FilteredOut ->
+            [ opacity "0.35", css [ Css.property "filter" "grayscale(1)" ] ]
+
+        _ ->
+            []
 
 
 empty : Model
@@ -57,9 +65,15 @@ empty =
     }
 
 
+{-| Searching, and something on the graph matches. A query that matches
+nothing greys out nothing: the box already says nothing was found, and a
+graph turned all grey says nothing more.
+-}
 isActive : Model -> Bool
 isActive m =
-    m.visible && not (String.isEmpty (String.trim m.query))
+    m.visible
+        && not (String.isEmpty (String.trim m.query))
+        && not (Set.isEmpty m.matchSet)
 
 
 isCurrentMatch : Model -> Id -> Bool
