@@ -115,25 +115,21 @@ view vc config =
                         ]
          in
          SettingsComponents.toolbarInstances
-            -- the last section holds, new, the graph filter and then the
-            -- display settings; the generated toolbar has no slot for the
-            -- former yet
-            |> Rs.s_section5
+            |> Rs.s_graphFilter
+                (Just (GraphFilterView.toolbarButton vc { activeFilters = config.activeFilters, open = config.filterOpen }))
+            |> Rs.s_iconsDisplayConfiguration
                 (Just
-                    (div [ css [ Css.displayFlex, Css.property "gap" "6px", Css.alignItems Css.center ] ]
-                        [ GraphFilterView.toolbarButton vc { activeFilters = config.activeFilters, open = config.filterOpen }
-                        , Icons.iconsDisplayConfigurationWithAttributes
-                            (Icons.iconsDisplayConfigurationAttributes
-                                |> Rs.s_root
-                                    (id (toolbarHovercardTypeToId Settings)
-                                        :: iconsAttr "gs-toolbar-display-settings" "Display settings" False (ChangedDisplaySettingsMsg UserClickedToggleDisplaySettings)
-                                    )
-                                -- the icon's own fill is the sidebar's near
-                                -- black; the toolbar draws its icons grey
-                                |> Rs.s_combinedShape [ css [ Css.property "fill" Theme.Colors.greyBlue500 |> Css.important ] ]
-                            )
-                            {}
-                        ]
+                    (Icons.iconsDisplayConfigurationWithAttributes
+                        (Icons.iconsDisplayConfigurationAttributes
+                            |> Rs.s_root
+                                (id (toolbarHovercardTypeToId Settings)
+                                    :: iconsAttr "gs-toolbar-display-settings" "Display settings" False (ChangedDisplaySettingsMsg UserClickedToggleDisplaySettings)
+                                )
+                            -- the icon's own fill is the sidebar's near
+                            -- black; the toolbar draws its icons grey
+                            |> Rs.s_combinedShape [ css [ Css.property "fill" Theme.Colors.greyBlue500 |> Css.important ] ]
+                        )
+                        {}
                     )
                 )
             |> Rs.s_iconsExport
@@ -162,5 +158,10 @@ view vc config =
                     )
                     { root = { state = Icons.IconsUndoStateActive } }
             }
-        , root = { highlightVisible = False }
+
+        -- the filter button comes whole through the graphFilter slot; these
+        -- only feed the generated default, which is never drawn
+        , countBadge = { count = String.fromInt config.activeFilters }
+        , graphFilter = { badgeVisible = config.activeFilters > 0 }
+        , root = { highlightVisible = False, graphFilterVisible = True }
         }
