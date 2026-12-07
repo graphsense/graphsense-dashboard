@@ -96,6 +96,7 @@ init us =
       , txsFilters = AssocList.empty
       , tooltip = Tooltip.init
       , multiAdd = Nothing
+      , generation = 0
       }
     , Cmd.none
     )

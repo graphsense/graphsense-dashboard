@@ -2763,6 +2763,12 @@ updateByMsg uc msg model =
                 ( eventualMessagesNew, mcmd ) =
                     model.eventualMessages
                         |> EventualMessages.addMessage eventualMsg (InternalConversionLoopAddressesLoaded keepPositionOf conversion)
+
+                -- where the legs are once laid out
+                legCoords tx_ =
+                    Dict.get tx_.id nnn.txs
+                        |> Maybe.withDefault tx_
+                        |> Tx.toFinalCoords
             in
             if Tx.getTxId tx == txA.id then
                 -- never pair a leg with itself
@@ -2781,6 +2787,7 @@ updateByMsg uc msg model =
                          else
                             n
                         )
+                    |> and (loadBridgeRoute keepPositionOf conversion (legCoords inputTx) (legCoords outputTx))
                     |> Tuple.mapSecond ((++) (mcmd |> Maybe.map (CmdEffect >> List.singleton) |> Maybe.withDefault []))
 
         BrowserGotConversions keepPositionOf tx conversions ->
@@ -2806,9 +2813,12 @@ updateByMsg uc msg model =
                     (c.conversionType == Api.Data.ExternalConversionConversionTypeBridgeTx)
                         && not (ConversionEdge.known c.fromAssetTransfer && ConversionEdge.known c.toAssetTransfer)
 
+                isNote c =
+                    (not c.toIsSupportedAsset || not c.fromIsSupportedAsset || halfRow c) && not (drawnFromRow c)
+
                 unsupported =
                     conversions
-                        |> List.filter (\c -> (not c.toIsSupportedAsset || not c.fromIsSupportedAsset || halfRow c) && not (drawnFromRow c))
+                        |> List.filter isNote
                         |> List.map
                             (\c ->
                                 { toAddress = c.toAddress
@@ -2845,6 +2855,22 @@ updateByMsg uc msg model =
                             , txHash = Id.id id
                             }
                         |> ApiEffect
+
+                -- a bridge drawn as a note still gets the route of the side
+                -- it knows, beside that side's leg (or, not on the graph, the
+                -- tx answered): no edge, the note stays
+                notedBridges =
+                    conversions
+                        |> List.filter (\c -> c.conversionType == Api.Data.ExternalConversionConversionTypeBridgeTx && isNote c)
+
+                loadNotedRoute c =
+                    let
+                        at network transfer =
+                            ConversionEdge.findLegTx network transfer model.network.txs
+                                |> Maybe.withDefault tx
+                                |> Tx.toFinalCoords
+                    in
+                    and (loadBridgeRoute keepPositionOf c (at c.fromNetwork c.fromAssetTransfer) (at c.toNetwork c.toAssetTransfer))
             in
             supportedConversions
                 |> List.foldl
@@ -2873,6 +2899,7 @@ updateByMsg uc msg model =
                     )
                     ( modelWithFlag, [] )
                 |> drawConversionsFromRows keepPositionOf tx (List.filter drawnFromRow conversions)
+                |> (\start -> List.foldl loadNotedRoute start notedBridges)
 
         BrowserGotConversionInputLeg keepPositionOf anchor conversion tx ->
             let
@@ -2951,6 +2978,14 @@ updateByMsg uc msg model =
 
             else
                 browserGotTx uc loadTxConfig tx modelWithSelection
+
+        BrowserGotRouteTx generation keepPositionOf conversion config tx ->
+            if generation == model.generation then
+                browserGotRouteTx uc keepPositionOf conversion config tx model
+
+            else
+                -- requested for a graph since replaced (a file, Restart)
+                n model
 
         BrowserGotTxFlow loadTxConfig originalTx txs ->
             txs.nextPage
@@ -6905,6 +6940,7 @@ fromDeserialized uc deserialized model =
     in
     ( { newAndEmptyPathfinder
         | networkCapabilities = model.networkCapabilities
+        , generation = model.generation + 1
         , network =
             ingestAddresses model.config Network.init deserialized.addresses
                 |> ingestAggEdges model.config deserialized.aggEdges
@@ -6991,7 +7027,7 @@ arrangeConversion snapToGrid keepPositionOf conv network =
 
                 netOut =
                     if conv.conversionType == Api.Data.ExternalConversionConversionTypeBridgeTx && not sharesAddress then
-                        arrangeBridgeLegs keepPositionOf txInput txOutput network
+                        arrangeBridgeLegs keepPositionOf (routeTxsOnGraph conv network) txInput txOutput network
 
                     else
                         uTurn
@@ -7009,37 +7045,76 @@ arrangeConversion snapToGrid keepPositionOf conv network =
         |> Maybe.withDefault network
 
 
-{-| Lays a bridge out left to right, in the order the money moves:
+{-| Lays a bridge out left to right, in the order the money moves, with its
+route on the graph (`loadBridgeRoute`) before and after it:
 
-    sender -> input leg -> bridge contract ~~Bridge TX~~ minter or solver -> output leg -> recipient
+    origin -> route tx -> router -> ... -> payer -> input leg -> bridge contract
+        ~~Bridge TX~~ minter or solver -> output leg -> payee -> route tx -> ...
 
+As a chain of address columns, each two joined by a tx or, between the legs'
+sides, the Bridge TX link, which is as long as a tx edge (two node distances).
 Only what the bridge brought along moves. A tx stays where it is when a loaded
 file put it there (`keepPositionOf`) or the user opened it; an address stays
-when the file put it there, the user started from it, or another tx on the
-graph has it as an input or output (the receiver of the tx the user opened is
-often the bridge's sender).
-The chain hangs off whatever stays: a placed sender puts the input leg right of
-it, a placed leg tx the other leg beside it. The nodes that move go to the
-first row down where they overlap nothing else.
+when the file put it there, the user started from it, or a tx on the graph
+outside the chain has it as an input or output (the base tx of a bridge often
+pays the route's first hop).
+
+A column keeps the place of what stays in it: beside a tx that stays, or at an
+address that stays. Every other column goes two node distances after the one
+before it, or, left of the first that stays, before the one after it, and a tx
+that moves goes midway between its two columns. So the chain reads left to
+right from whatever stays, and a route hop between two addresses that stay
+sits between them. With nothing staying, the input leg stays where it is.
+The nodes that move go to the first row down where they overlap nothing else,
+starting from the row of a tx of the chain that stays, if any. The addresses
+beside a tx that stays start from its row instead, each going down to the
+first spot free of other nodes, so one node in their way does not send the
+rest of the chain off the row.
 
 -}
-arrangeBridgeLegs : Set Id -> Tx -> Tx -> Network -> Network
-arrangeBridgeLegs keepPositionOf legIn legOut network =
+arrangeBridgeLegs : Set Id -> { before : List Tx, after : List Tx } -> Tx -> Tx -> Network -> Network
+arrangeBridgeLegs keepPositionOf route legIn legOut network =
     let
-        legIds =
-            [ legIn.id, legOut.id ]
-
-        ( inputsIn, outputsIn ) =
-            ( Tx.getInputAddressIds legIn |> List.Extra.unique, Tx.getOutputAddressIds legIn |> List.Extra.unique )
-
-        ( inputsOut, outputsOut ) =
-            ( Tx.getInputAddressIds legOut |> List.Extra.unique, Tx.getOutputAddressIds legOut |> List.Extra.unique )
+        chainIds =
+            List.map .id (route.before ++ legIn :: legOut :: route.after)
 
         addressStays =
-            addressPlacedElsewhere keepPositionOf legIds network
+            addressPlacedElsewhere keepPositionOf chainIds network
 
         txStays tx =
             Set.member tx.id keepPositionOf || tx.isStartingPoint
+
+        -- between columns i and i + 1; Nothing for the Bridge TX link
+        connectors =
+            List.map Just route.before ++ [ Just legIn, Nothing, Just legOut ] ++ List.map Just route.after
+
+        -- the addresses before, between and after a run of txs
+        joints txs =
+            ((List.head txs |> Maybe.map Tx.getInputAddressIds |> Maybe.withDefault [])
+                :: List.map2 (\a b -> Tx.getOutputAddressIds a ++ Tx.getInputAddressIds b) txs (List.drop 1 txs)
+            )
+                ++ [ List.Extra.last txs |> Maybe.map Tx.getOutputAddressIds |> Maybe.withDefault [] ]
+
+        -- an address in the first column it turns up in only
+        columns =
+            joints (route.before ++ [ legIn ])
+                ++ joints (legOut :: route.after)
+                |> List.foldl
+                    (\ids ( seen, acc ) ->
+                        let
+                            fresh =
+                                List.Extra.unique ids |> List.filter (\id -> not (Set.member id seen))
+                        in
+                        ( Set.union seen (Set.fromList fresh), acc ++ [ fresh ] )
+                    )
+                    ( Set.empty, [] )
+                |> second
+
+        connectorAt i =
+            List.Extra.getAt i connectors |> Maybe.Extra.join
+
+        stayingTxAt i =
+            connectorAt i |> Maybe.Extra.filter txStays
 
         -- where an address is, or, still loading for another tx, where it
         -- will be: next to that tx (findAddressCoordsNextToTx), so the
@@ -7051,7 +7126,7 @@ arrangeBridgeLegs keepPositionOf legIn legOut network =
                     (\_ ->
                         network.txs
                             |> Dict.values
-                            |> List.filter (\t -> not (List.member t.id legIds))
+                            |> List.filter (\t -> not (List.member t.id chainIds))
                             |> List.Extra.findMap
                                 (\t ->
                                     if List.member id (Tx.getOutputAddressIds t) then
@@ -7065,84 +7140,131 @@ arrangeBridgeLegs keepPositionOf legIn legOut network =
                                 )
                     )
 
-        firstStaying ids =
+        shiftX dx c =
+            { x = c.x + dx, y = c.y }
+
+        stayingIn ids =
             ids
                 |> List.filter addressStays
                 |> List.filterMap coordsOf
                 |> List.head
 
-        -- from the input leg tx to the output leg tx: its contract, the
-        -- Bridge TX link as long as a tx edge (two node distances), the
-        -- minter or solver, the output leg tx
-        span =
-            4 * nodeXOffset
+        -- what keeps column i in place, if anything
+        heldAt i ids =
+            (stayingTxAt (i - 1) |> Maybe.map (Tx.toFinalCoords >> shiftX nodeXOffset))
+                |> Maybe.Extra.orElse (stayingTxAt i |> Maybe.map (Tx.toFinalCoords >> shiftX -nodeXOffset))
+                |> Maybe.Extra.orElseLazy (\_ -> stayingIn ids)
+
+        held =
+            List.indexedMap heldAt columns
 
         posIn =
             Tx.toFinalCoords legIn
 
-        posOut =
-            Tx.toFinalCoords legOut
+        legInColumn =
+            List.length route.before
 
-        shiftX dx c =
-            { x = c.x + dx, y = c.y }
+        ( firstHeld, firstX ) =
+            held
+                |> List.indexedMap Tuple.pair
+                |> List.Extra.findMap (\( i, h ) -> Maybe.map (\c -> ( i, c.x )) h)
+                |> Maybe.withDefault ( legInColumn, posIn.x - nodeXOffset )
 
-        -- where the input leg tx goes
-        anchor =
-            if txStays legIn then
-                posIn
+        hop =
+            2 * nodeXOffset
 
-            else if txStays legOut then
-                shiftX -span posOut
+        columnXs =
+            List.range 0 (firstHeld - 1)
+                |> List.map (\i -> firstX - toFloat (firstHeld - i) * hop)
+                |> (\before ->
+                        List.drop (firstHeld + 1) held
+                            |> List.foldl
+                                (\h ( prev, acc ) ->
+                                    let
+                                        x =
+                                            h |> Maybe.map .x |> Maybe.withDefault (prev + hop)
+                                    in
+                                    ( x, x :: acc )
+                                )
+                                ( firstX, [] )
+                            |> second
+                            |> List.reverse
+                            |> (\after -> before ++ firstX :: after)
+                   )
 
-            else
-                firstStaying inputsIn
-                    |> Maybe.map (shiftX nodeXOffset)
-                    |> Maybe.Extra.orElse (firstStaying outputsOut |> Maybe.map (shiftX (-span - nodeXOffset)))
-                    |> Maybe.Extra.orElse (firstStaying inputsOut |> Maybe.map (shiftX (nodeXOffset - span)))
-                    |> Maybe.Extra.orElse (firstStaying outputsIn |> Maybe.map (shiftX -nodeXOffset))
-                    |> Maybe.withDefault posIn
+        columnX i =
+            List.Extra.getAt i columnXs |> Maybe.withDefault posIn.x
 
-        -- the moving nodes, one row further down per `row`
+        -- the row: a staying tx's, else the origin's, else the legs' ends'
+        -- in the order the money reaches them, else the input leg's
+        chainTxsStaying =
+            (legIn :: legOut :: route.before ++ route.after)
+                |> List.filter txStays
+
+        rowOf =
+            chainTxsStaying
+                |> List.head
+                |> Maybe.map Tx.toFinalCoords
+                |> Maybe.Extra.orElseLazy
+                    (\_ ->
+                        [ 0, legInColumn, legInColumn + 3, legInColumn + 2, legInColumn + 1 ]
+                            |> List.Extra.findMap (\i -> List.Extra.getAt i held |> Maybe.Extra.join)
+                    )
+                |> Maybe.Extra.orElseLazy (\_ -> held |> List.filterMap identity |> List.head)
+                |> Maybe.withDefault posIn
+                |> .y
+
+        -- a tx that stays keeps the addresses beside it on its row
+        txRowAt i =
+            stayingTxAt (i - 1)
+                |> Maybe.Extra.orElse (stayingTxAt i)
+                |> Maybe.map (Tx.toFinalCoords >> .y)
+
+        -- the addresses that move, by column
+        movingIn ids =
+            List.filter (\id -> Dict.member id network.addresses && not (addressStays id)) ids
+
+        -- beside a tx that stays, on its row whatever `row` is: each goes
+        -- down to the first spot free of other nodes instead
+        besideStaying =
+            columns
+                |> List.indexedMap
+                    (\i ids ->
+                        txRowAt i
+                            |> Maybe.map (\ty -> movingIn ids |> List.indexedMap (\j id -> ( id, { x = columnX i, y = ty + toFloat j * nodeYOffset } )))
+                            |> Maybe.withDefault []
+                    )
+                |> List.concat
+
+        -- the other moving nodes, one row further down per `row`
         plan row =
             let
-                down c =
-                    { c | y = c.y + toFloat row * nodeYOffset }
-
-                txIn =
-                    if txStays legIn then
-                        posIn
-
-                    else
-                        down anchor
-
-                txOut =
-                    if txStays legOut then
-                        posOut
-
-                    else if txStays legIn then
-                        shiftX span posIn
-
-                    else
-                        down (shiftX span anchor)
-
-                besides tx dx ids =
-                    ids
-                        |> List.filter (\id -> Dict.member id network.addresses && not (addressStays id))
-                        |> List.indexedMap (\i id -> ( id, { x = tx.x + dx, y = tx.y + toFloat i * nodeYOffset } ))
+                y =
+                    rowOf + toFloat row * nodeYOffset
             in
             { txs =
-                [ ( legIn, txIn ), ( legOut, txOut ) ]
-                    |> List.filter (first >> txStays >> not)
+                connectors
+                    |> List.indexedMap
+                        (\i ->
+                            Maybe.Extra.filter (txStays >> not)
+                                >> Maybe.map (\tx -> ( tx, { x = (columnX i + columnX (i + 1)) / 2, y = y } ))
+                        )
+                    |> List.filterMap identity
             , addresses =
-                besides txIn -nodeXOffset inputsIn
-                    ++ besides txIn nodeXOffset outputsIn
-                    ++ besides txOut -nodeXOffset inputsOut
-                    ++ besides txOut nodeXOffset outputsOut
-                    |> List.Extra.uniqueBy first
+                columns
+                    |> List.indexedMap
+                        (\i ids ->
+                            if txRowAt i == Nothing then
+                                movingIn ids |> List.indexedMap (\j id -> ( id, { x = columnX i, y = y + toFloat j * nodeYOffset } ))
+
+                            else
+                                []
+                        )
+                    |> List.concat
             }
 
         movingIds p =
-            List.map (first >> .id) p.txs ++ List.map first p.addresses
+            List.map (first >> .id) p.txs ++ List.map first p.addresses ++ List.map first besideStaying
 
         obstacles p =
             let
@@ -7180,6 +7302,7 @@ arrangeBridgeLegs keepPositionOf legIn legOut network =
     network
         |> (\net -> List.foldl (\( tx, c ) -> Network.updateTx tx.id (placeAt c)) net chosen.txs)
         |> (\net -> List.foldl (\( id, c ) -> Network.updateAddress id (placeAt c)) net chosen.addresses)
+        |> (\net -> List.foldl (\( id, c ) acc -> Network.updateAddress id (placeAt (firstFreeSpot acc [ id ] c)) acc) net besideStaying)
 
 
 {-| Whether an address keeps its place when a conversion is laid out: a loaded
@@ -7204,7 +7327,7 @@ addressPlacedElsewhere keepPositionOf legIds network id =
 -}
 nodesClash : { x : Float, y : Float } -> { x : Float, y : Float } -> Bool
 nodesClash a b =
-    abs (a.x - b.x) < nodeXOffset - 1 && abs (a.y - b.y) < nodeYOffset - 0.5
+    abs (a.x - b.x) < nodeXOffset - 1 && abs (a.y - b.y) < nodeYOffset
 
 
 {-| `c`, or the first spot below it, a row at a time, that no node takes but
@@ -7271,6 +7394,184 @@ autoLoadConversions keepPositionOf tx model =
             |> ApiEffect
             |> List.singleton
         )
+
+
+{-| Loads the transfers a bridge row names as its route (`from_route`,
+`to_route`) as ordinary txs with their addresses, so the contracts between the
+user's own address and the bridge stay on the graph as transfer edges:
+
+    origin -> route tx -> router -> route tx -> payer -> source leg ~~Bridge TX~~ ...
+
+Each goes into a slot first (`bridgeRoutePositions`), from `source` and
+`destination`, where the leg txs are (or, for a bridge drawn from its row,
+would be: one node distance inside the payer and the payee; for a bridge drawn
+as a note, a half row or a token the graph cannot show, beside the leg of the
+side it knows, or the tx answered when that leg is not on the graph). Once it arrives,
+it goes between its sender and receiver if both are on the graph, and the
+bridge is laid out again with it (`BrowserGotRouteTx`, `arrangeBridgeLegs`).
+
+A route tx on the graph is not requested again. One still on its way is: a
+bridge paired twice before the answer (a file with several txs of one hash
+asks for their conversions once per tx) asks twice, and the second answer
+finds the tx on the graph. An answer for a graph replaced in the meantime (a
+file opened, Restart) is dropped (`generation`).
+
+A route tx asks for no conversions of its own: its tx hash is a leg's, so the
+answer would be the conversions that drew it, paired again and the route
+requested again, once per hop. The destination leg, which shares its hash with
+the destination route, does not ask either.
+
+-}
+loadBridgeRoute : Set Id -> Api.Data.ExternalConversion -> { x : Float, y : Float } -> { x : Float, y : Float } -> Model -> ( Model, List Effect )
+loadBridgeRoute keepPositionOf conversion source destination model =
+    let
+        load ( id, c ) ( m, eff ) =
+            if Dict.member id m.network.txs then
+                ( m, eff )
+
+            else
+                -- a leg's effect: a hop the API cannot serve (404, e.g. eth
+                -- Cassandra behind the tip) ends quietly, no tx-not-found (D-27)
+                ( m
+                , BrowserGotRouteTx m.generation keepPositionOf conversion c
+                    |> Api.GetConversionLegEffect
+                        { currency = Id.network id
+                        , txHash = Id.id id
+                        }
+                    |> ApiEffect
+                    |> (\e -> eff ++ [ e ])
+                )
+    in
+    bridgeRoutePositions conversion source destination
+        |> List.foldl load (n model)
+
+
+{-| A route tx arrived (`loadBridgeRoute`): it goes between its sender and
+receiver if both are on the graph, else into its slot, each on the first spot
+below that no node takes (inserting at a taken one would push that node aside,
+`Network.freeSpaceAroundCoords`, a saved one too). It loads its addresses but
+not its hash's conversions: those are what put it on the graph.
+
+With both legs on the graph, the bridge is laid out again with it, and once
+more when its addresses and the bridge's payer and payee have loaded, as the
+legs are: an address that arrives after the last layout is placed by itself,
+beside its tx but shifted off other edges. Each hop asks for that by itself,
+so one that never arrives holds up no other.
+
+-}
+browserGotRouteTx : Update.Config -> Set Id -> Api.Data.ExternalConversion -> { x : Float, y : Float } -> Api.Data.Tx -> Model -> ( Model, List Effect )
+browserGotRouteTx uc keepPositionOf conversion slot tx model =
+    if Dict.member (Tx.getTxId tx) model.network.txs then
+        n model
+
+    else
+        let
+            between =
+                case tx of
+                    Api.Data.TxTxAccount t ->
+                        Maybe.map2 (\a b -> { x = (a.x + b.x) / 2, y = A.getTo a.y })
+                            (Dict.get (Id.init t.network t.fromAddress) model.network.addresses)
+                            (Dict.get (Id.init t.network t.toAddress) model.network.addresses)
+
+                    Api.Data.TxTxUtxo _ ->
+                        Nothing
+
+            spot =
+                Maybe.withDefault slot between
+                    |> firstFreeSpot model.network []
+
+            ( newTx, network ) =
+                Network.addTxWithPosition model.config (Fixed spot.x spot.y) tx model.network
+
+            legsOnGraph =
+                Maybe.Extra.isJust (ConversionEdge.findLegTx conversion.fromNetwork conversion.fromAssetTransfer network.txs)
+                    && Maybe.Extra.isJust (ConversionEdge.findLegTx conversion.toNetwork conversion.toAssetTransfer network.txs)
+
+            layOutOnceLoaded m =
+                if legsOnGraph then
+                    let
+                        addressesLoaded =
+                            (ConversionEdge.payerId conversion :: ConversionEdge.payeeId conversion :: Tx.getInputAddressIds newTx ++ Tx.getOutputAddressIds newTx)
+                                |> List.Extra.unique
+                                |> List.map Network.AddressIsLoaded
+                                |> Network.AndCondition
+
+                        ( eventualMessages, mcmd ) =
+                            m.eventualMessages
+                                |> EventualMessages.addMessage addressesLoaded (InternalConversionLoopAddressesLoaded keepPositionOf conversion)
+                    in
+                    ( { m
+                        | eventualMessages = eventualMessages
+                        , network = arrangeConversion m.config.snapToGrid keepPositionOf conversion m.network
+                      }
+                    , mcmd |> Maybe.map (CmdEffect >> List.singleton) |> Maybe.withDefault []
+                    )
+
+                else
+                    n m
+        in
+        { model | network = network }
+            |> checkSelection uc
+            |> and (autoLoadAddresses False newTx)
+            |> and layOutOnceLoaded
+
+
+{-| The route transfers of a bridge row, each side in flow order: `from_route`
+up to the source leg, `to_route` on from the destination leg.
+-}
+routeIds : Api.Data.ExternalConversion -> { before : List Id, after : List Id }
+routeIds conversion =
+    let
+        ids network =
+            Maybe.withDefault [] >> List.map (\transfer -> Id.init network (Data.normalizeTxIdentifier network transfer))
+    in
+    if conversion.conversionType /= Api.Data.ExternalConversionConversionTypeBridgeTx then
+        { before = [], after = [] }
+
+    else
+        { before = ids conversion.fromNetwork conversion.fromRoute
+        , after = ids conversion.toNetwork conversion.toRoute
+        }
+
+
+{-| Each route transfer of a bridge row (`loadBridgeRoute`) with where it goes.
+-}
+bridgeRoutePositions : Api.Data.ExternalConversion -> { x : Float, y : Float } -> { x : Float, y : Float } -> List ( Id, { x : Float, y : Float } )
+bridgeRoutePositions conversion source destination =
+    let
+        -- a hop is a tx and the address it pays
+        hop =
+            2 * nodeXOffset
+
+        place anchor toX ids =
+            ids
+                |> List.indexedMap (\i id -> ( id, { anchor | x = anchor.x + toX (List.length ids) i * hop } ))
+
+        { before, after } =
+            routeIds conversion
+    in
+    place source (\count i -> toFloat (i - count)) before
+        ++ place destination (\_ i -> toFloat (i + 1)) after
+
+
+{-| The route txs of a bridge on the graph, each side in flow order, as far
+as they reach their leg unbroken: a hop beyond one that is missing (its
+request failed) is not shown as paying the next.
+-}
+routeTxsOnGraph : Api.Data.ExternalConversion -> Network -> { before : List Tx, after : List Tx }
+routeTxsOnGraph conversion network =
+    let
+        reaching =
+            List.map (\id -> Dict.get id network.txs)
+                >> List.Extra.takeWhile Maybe.Extra.isJust
+                >> List.filterMap identity
+
+        { before, after } =
+            routeIds conversion
+    in
+    { before = before |> List.reverse |> reaching |> List.reverse
+    , after = reaching after
+    }
 
 
 {-| Draws the bridge rows `ConversionEdge.drawsFromRow` picks from the rows
@@ -7366,6 +7667,17 @@ drawConversionFromRow keepPositionOf tx conversion ( ( model, effects ), reserve
         toLoad =
             [ ( near, nearCoords ), ( far, farCoords ) ]
                 |> List.filter (first >> mustLoad)
+
+        coordsOf id =
+            if id == near then
+                nearCoords
+
+            else
+                farCoords
+
+        -- where the leg txs would be: one node distance inside payer and payee
+        ( payerCoords, payeeCoords ) =
+            ( coordsOf (ConversionEdge.payerId conversion), coordsOf (ConversionEdge.payeeId conversion) )
     in
     toLoad
         |> List.foldl
@@ -7375,6 +7687,14 @@ drawConversionFromRow keepPositionOf tx conversion ( ( model, effects ), reserve
                 )
             )
             ( ( { model | network = network }, effects ), reserved )
+        |> Tuple.mapFirst
+            (and
+                (loadBridgeRoute keepPositionOf
+                    conversion
+                    { payerCoords | x = payerCoords.x + nodeXOffset }
+                    { payeeCoords | x = payeeCoords.x - nodeXOffset }
+                )
+            )
 
 
 autoLoadAddresses : Bool -> Tx -> Model -> ( Model, List Effect )

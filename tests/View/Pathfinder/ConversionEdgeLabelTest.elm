@@ -80,6 +80,8 @@ swap { toAsset, toAssetSymbol } =
         , protocol = Nothing
         , protocolApp = Nothing
         , transferId = Nothing
+        , fromRoute = Nothing
+        , toRoute = Nothing
         }
         ( Id.init "arb" "aaa_I0", Id.init "arb" "aaa_T1" )
         ( Id.init "arb" swapper, Id.init "arb" swapper )
@@ -116,6 +118,8 @@ bridge from to =
         , protocol = Nothing
         , protocolApp = Nothing
         , transferId = Nothing
+        , fromRoute = Nothing
+        , toRoute = Nothing
         }
         ( Id.init from.network "aaa_I0", Id.init to.network "bbb_I0" )
         ( Id.init from.network swapper, Id.init to.network swapper )

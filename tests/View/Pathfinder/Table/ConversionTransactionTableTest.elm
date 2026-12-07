@@ -77,6 +77,8 @@ usdt0 =
     , protocol = Just "layerzero"
     , protocolApp = Just "usdt0"
     , transferId = Nothing
+    , fromRoute = Nothing
+    , toRoute = Nothing
     }
 
 

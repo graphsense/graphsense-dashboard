@@ -111,6 +111,8 @@ bridge =
     , protocol = Nothing
     , protocolApp = Nothing
     , transferId = Nothing
+    , fromRoute = Nothing
+    , toRoute = Nothing
     }
 
 
@@ -140,6 +142,8 @@ usdt0 =
         , protocol = Just "layerzero"
         , protocolApp = Just "usdt0"
         , transferId = Just usdt0Guid
+        , fromRoute = Nothing
+        , toRoute = Nothing
     }
 
 

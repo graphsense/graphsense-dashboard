@@ -227,6 +227,31 @@ suite =
                             )
                         |> Expect.equal (List.repeat 6 (Ok [ ( Nothing, Nothing, Nothing ) ]))
             ]
+        , describe "a bridge row's route transfers"
+            -- Two optional keys a backend can add to bridge_tx rows: the
+            -- same-tx transfers from the origin to the source leg, and from
+            -- the destination leg onward, in flow order.
+            [ test "decodes them in flow order" <|
+                \_ ->
+                    usdt0BridgeRow
+                        |> String.dropRight 1
+                        |> (\body -> body ++ ",\"from_route\":[\"507fa262_T10\",\"507fa262_T12\"],\"to_route\":[\"cfa572bc_T660\"]}")
+                        |> Json.Decode.decodeString Api.Data.externalConversionDecoder
+                        |> Result.map (\c -> ( c.fromRoute, c.toRoute ))
+                        |> Expect.equal (Ok ( Just [ "507fa262_T10", "507fa262_T12" ], Just [ "cfa572bc_T660" ] ))
+            , test "a row without them, or with null, has none" <|
+                \_ ->
+                    [ usdt0BridgeRow
+                    , usdt0BridgeRow
+                        |> String.dropRight 1
+                        |> (\body -> body ++ ",\"from_route\":null,\"to_route\":null}")
+                    ]
+                        |> List.map
+                            (Json.Decode.decodeString Api.Data.externalConversionDecoder
+                                >> Result.map (\c -> ( c.fromRoute, c.toRoute ))
+                            )
+                        |> Expect.equal (List.repeat 2 (Ok ( Nothing, Nothing )))
+            ]
         , describe "the client is stricter than the spec about nulls"
             -- The spec types both of these `anyOf: [string, null]`, the client
             -- as a plain String. A live instance does send them (checked
