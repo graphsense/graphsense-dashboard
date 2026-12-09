@@ -63,6 +63,8 @@ acrossFillFromBase =
         , toNetwork = "eth"
         , protocol = Just "across"
         , transferId = Just "5154354"
+        , fromRoute = Nothing
+        , toRoute = Nothing
     }
 
 

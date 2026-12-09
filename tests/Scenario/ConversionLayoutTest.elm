@@ -103,6 +103,8 @@ conversion =
     , protocol = Nothing
     , protocolApp = Nothing
     , transferId = Nothing
+    , fromRoute = Nothing
+    , toRoute = Nothing
     }
 
 
@@ -277,6 +279,30 @@ txAt id app =
         |> Maybe.map (\t -> ( t.x, Animation.getTo t.y ))
 
 
+{-| Those of `ids` closer to another node than a node and its label take, or
+not on the graph.
+-}
+clashing : List Id -> App -> List Id
+clashing ids app =
+    let
+        network =
+            (App.model app).network
+
+        others id =
+            (network.addresses |> Dict.toList |> List.map (\( i, a ) -> ( i, ( a.x, Animation.getTo a.y ) )))
+                ++ (network.txs |> Dict.toList |> List.map (\( i, t ) -> ( i, ( t.x, Animation.getTo t.y ) )))
+                |> List.filter (Tuple.first >> (/=) id)
+                |> List.map Tuple.second
+
+        clashes id =
+            Maybe.map
+                (\( x, y ) -> List.any (\( ox, oy ) -> abs (ox - x) < 3 && abs (oy - y) < 2) (others id))
+                (Maybe.Extra.or (addressAt id app) (txAt id app))
+                |> Maybe.withDefault True
+    in
+    List.filter clashes ids
+
+
 {-| Both legs and all their addresses, at positions no layout would produce and
 off the grid.
 -}
@@ -414,6 +440,62 @@ suite =
                                 , Just ( 30, 30 )
                                 , Just ( 40, 1.3 )
                                 ]
+        , test "a leg added beside one from the file goes down to the first row where nothing is in its way" <|
+            \_ ->
+                withLegs <|
+                    \legs ->
+                        let
+                            btcOnly =
+                                { bothLegs
+                                    | addresses = List.filter (\t -> Tuple.first t.id == "btc") bothLegs.addresses
+                                    , txs = List.filter (\t -> t.id == btcTxId) bothLegs.txs
+                                }
+
+                            -- where the eth leg goes with nothing in its way:
+                            -- left of the file's btc leg at ( 9, 17.2 ), on
+                            -- its row
+                            blocker =
+                                ( "eth", "blocker" )
+
+                            ( app, _, loops ) =
+                                open legs btcOnly
+                                    |> App.mapModel
+                                        (\m ->
+                                            { m
+                                                | network =
+                                                    Update.Pathfinder.Network.addAddressWithPosition m.config (Fixed -7 17.2) blocker m.network
+                                                        |> Tuple.second
+                                            }
+                                        )
+                                    |> resolveConversion legs
+
+                            arranged =
+                                app
+                                    |> App.steps loops
+                                    |> answerAddresses legs
+                                    |> App.steps (List.concatMap arrangeFor loops)
+
+                            ( btcX, btcY ) =
+                                txAt btcTxId arranged |> Maybe.withDefault ( 0, 0 )
+
+                            ( ethX, ethY ) =
+                                txAt ethTxId arranged |> Maybe.withDefault ( 0, 0 )
+                        in
+                        Expect.all
+                            [ \_ ->
+                                ( addressAt blocker arranged, btcX )
+                                    |> Expect.equal ( Just ( -7, 17.2 ), 9 )
+                                    |> Expect.onFail "the blocker and the file's leg stay"
+                            , \_ ->
+                                ( ethX - btcX, ethY > btcY, [ addressAt ethSender arranged, addressAt ethVault arranged ] )
+                                    |> Expect.equal ( -16, True, [ Just ( ethX - 4, ethY ), Just ( ethX + 4, ethY ) ] )
+                                    |> Expect.onFail "the new leg and its addresses go left of the file's leg, a row down"
+                            , \_ ->
+                                clashing [ ethTxId, btcTxId, ethSender, ethVault, btcInput1, btcInput2, btcRecipient ] arranged
+                                    |> Expect.equal []
+                                    |> Expect.onFail "no node of the bridge is on top of another"
+                            ]
+                            ()
         , test "expanding a bridge in the UI lays it out left to right, stacking a leg's inputs" <|
             \_ ->
                 withLegs <|
@@ -582,25 +664,9 @@ suite =
                                                     |> Tuple.second
                                         }
                                     )
-
-                            network =
-                                (App.model arranged).network
-
-                            others id =
-                                (network.addresses |> Dict.toList |> List.map (\( i, a ) -> ( i, ( a.x, Animation.getTo a.y ) )))
-                                    ++ (network.txs |> Dict.toList |> List.map (\( i, t ) -> ( i, ( t.x, Animation.getTo t.y ) )))
-                                    |> List.filter (Tuple.first >> (/=) id)
-                                    |> List.map Tuple.second
-
-                            -- closer than a node and its label take
-                            clashes id =
-                                Maybe.map
-                                    (\( x, y ) -> List.any (\( ox, oy ) -> abs (ox - x) < 3 && abs (oy - y) < 2) (others id))
-                                    (Maybe.Extra.or (addressAt id arranged) (txAt id arranged))
-                                    |> Maybe.withDefault True
                         in
                         ( ( addressAt blocker arranged, txAt ethTxId arranged, txAt btcTxId arranged )
-                        , List.filter clashes [ ethTxId, btcTxId, ethSender, ethVault, btcInput1, btcInput2, btcRecipient ]
+                        , clashing [ ethTxId, btcTxId, ethSender, ethVault, btcInput1, btcInput2, btcRecipient ] arranged
                         )
                             |> Expect.equal
                                 ( ( -- the blocker stays, the chain is one row down
@@ -608,6 +674,43 @@ suite =
                                   , Just ( 5, -2.8 )
                                   , Just ( 21, -2.8 )
                                   )
+                                , []
+                                )
+        , test "an address beside a leg that stays goes below a node in its way, and the rest of the bridge stays on the leg's row" <|
+            \_ ->
+                withLegs <|
+                    \legs ->
+                        let
+                            -- the user opened the btc leg at ( 9, 17.2 ): it
+                            -- stays, and its recipient goes right of it, on
+                            -- its row, where this node already is
+                            blocker =
+                                ( "btc", "blocker" )
+
+                            arranged =
+                                expandInUi legs
+                                    conversion
+                                    (\m ->
+                                        let
+                                            config =
+                                                m.config
+                                        in
+                                        { m
+                                            | config = { config | snapToGrid = False }
+                                            , network =
+                                                Update.Pathfinder.Network.updateTx btcTxId (\t -> { t | isStartingPoint = True }) m.network
+                                                    |> Update.Pathfinder.Network.addAddressWithPosition m.config (Fixed 13 17.2) blocker
+                                                    |> Tuple.second
+                                        }
+                                    )
+                        in
+                        ( ( addressAt blocker arranged, txAt btcTxId arranged, txAt ethTxId arranged )
+                        , addressAt btcRecipient arranged
+                        , clashing [ ethTxId, btcTxId, ethSender, ethVault, btcInput1, btcInput2, btcRecipient ] arranged
+                        )
+                            |> Expect.equal
+                                ( ( Just ( 13, 17.2 ), Just ( 9, 17.2 ), Just ( -7, 17.2 ) )
+                                , Just ( 13, 19.7 )
                                 , []
                                 )
         , test "the address the user started from stays put, and the bridge ends at it" <|

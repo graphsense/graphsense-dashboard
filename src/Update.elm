@@ -1808,7 +1808,13 @@ applyPathfinderOutMsg uc pathfinderOutMsg ( model, effects ) =
             let
                 ( m, cmd ) =
                     Init.Pathfinder.init (Model.userSettingsFromMainModel model)
-                        |> Tuple.mapFirst (\pf -> { pf | networkCapabilities = model.pathfinder.networkCapabilities })
+                        |> Tuple.mapFirst
+                            (\pf ->
+                                { pf
+                                    | networkCapabilities = model.pathfinder.networkCapabilities
+                                    , generation = model.pathfinder.generation + 1
+                                }
+                            )
 
                 ( newPluginsState, outMsg, cmdp ) =
                     PluginInterface.Reset
