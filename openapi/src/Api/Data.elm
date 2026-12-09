@@ -547,6 +547,12 @@ type alias ExternalConversion =
     , protocol : Maybe String
     , protocolApp : Maybe String
     , transferId : Maybe String
+    -- hand-patched, optional: the same-tx transfers (`<hash>_T<n>`, flow
+    -- order) that carry a bridge_tx row's asset from its origin to the source
+    -- leg's payer, and from the destination leg's payee onward; drop once the
+    -- spec carries these fields
+    , fromRoute : Maybe (List String)
+    , toRoute : Maybe (List String)
     }
 
 
@@ -1696,6 +1702,8 @@ encodeExternalConversionPairs model =
             , maybeEncode "protocol" Json.Encode.string model.protocol
             , maybeEncode "protocol_app" Json.Encode.string model.protocolApp
             , maybeEncode "transfer_id" Json.Encode.string model.transferId
+            , maybeEncode "from_route" (Json.Encode.list Json.Encode.string) model.fromRoute
+            , maybeEncode "to_route" (Json.Encode.list Json.Encode.string) model.toRoute
             ]
     in
     pairs
@@ -3002,6 +3010,8 @@ externalConversionDecoder =
         |> decodeChain (Json.Decode.maybe (Json.Decode.field "protocol" Json.Decode.string))
         |> decodeChain (Json.Decode.maybe (Json.Decode.field "protocol_app" Json.Decode.string))
         |> decodeChain (Json.Decode.maybe (Json.Decode.field "transfer_id" Json.Decode.string))
+        |> maybeDecode "from_route" (Json.Decode.list Json.Decode.string) Nothing
+        |> maybeDecode "to_route" (Json.Decode.list Json.Decode.string) Nothing
 
 
 externalConversionConversionTypeDecoder : Json.Decode.Decoder ExternalConversionConversionType

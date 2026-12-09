@@ -122,6 +122,7 @@ type Msg
     | UserClickedActor String
     | BrowserGotActorForDialog String Api.Data.Actor
     | BrowserGotTx AddingTxConfig Api.Data.Tx
+    | BrowserGotRouteTx Int (Set Id) Api.Data.ExternalConversion { x : Float, y : Float } Api.Data.Tx
     | BrowserGotConversionLoop (Set Id) Tx Api.Data.ExternalConversion Api.Data.Tx
     | BrowserGotConversionInputLeg (Set Id) Tx Api.Data.ExternalConversion Api.Data.Tx
     | BrowserGotConversions (Set Id) Tx (List Api.Data.ExternalConversion)

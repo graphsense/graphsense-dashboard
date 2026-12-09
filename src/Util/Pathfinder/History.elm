@@ -331,6 +331,9 @@ shallPushHistory msg _ =
         BrowserGotTx _ _ ->
             False
 
+        BrowserGotRouteTx _ _ _ _ _ ->
+            False
+
         BrowserGotTxFlow _ _ _ ->
             False
 

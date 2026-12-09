@@ -120,6 +120,10 @@ type alias Model =
     , txsFilters : AssocList.Dict TxsFilterId TransactionFilter.Settings
     , tooltip : Tooltip.Model TooltipType
     , multiAdd : Maybe MultiAdd
+
+    -- counts the graphs opened (a file, Restart), so an answer requested
+    -- for an earlier one is dropped (`Update.Pathfinder.browserGotRouteTx`)
+    , generation : Int
     }
 
 
