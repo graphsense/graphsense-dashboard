@@ -1,4 +1,4 @@
-module Model.Pathfinder exposing (Details(..), DraggingOffset, ExportImage(..), HavingTags(..), Hovered(..), ImageExport, Model, MultiAdd, coordsWithUnit, getHavingTags, getImageExport, getSelectedTxs, getSortedConceptsByWeight, getTagSummary, getVisibleTxs, graphId, isLiteNetwork, shownPointerTool, supports, unit)
+module Model.Pathfinder exposing (Details(..), DraggingOffset, ExportImage(..), HavingTags(..), Hovered(..), ImageExport, Model, MultiAdd, addsToSelection, coordsWithUnit, getHavingTags, getImageExport, getSelectedTxs, getSortedConceptsByWeight, getTagSummary, getVisibleTxs, graphId, isLiteNetwork, shownPointerTool, supports, unit)
 
 import Api.Data exposing (Actor, Cluster)
 import AssocList
@@ -20,6 +20,7 @@ import Model.Pathfinder.Colors exposing (ScopedColorAssignment)
 import Model.Pathfinder.ContextMenu exposing (ContextMenu)
 import Model.Pathfinder.ConversionDetails exposing (ConversionDetailsModel)
 import Model.Pathfinder.Deserialize exposing (DeserializedThing)
+import Model.Pathfinder.Focus as Focus
 import Model.Pathfinder.GraphFilter as GraphFilter
 import Model.Pathfinder.Highlighting exposing (Highlighting)
 import Model.Pathfinder.History.Entry as Entry
@@ -94,6 +95,12 @@ type alias Model =
 
     -- what `highlighting.filter` was computed from, see GraphFilter.inputs
     , filterInputs : Maybe GraphFilter.Inputs
+
+    -- focus mode (F): view state like the filters, see Model.Pathfinder.Focus
+    , focus : Maybe Focus.Model
+
+    -- what `highlighting.focus` was computed from
+    , focusInputs : Maybe Focus.Inputs
     , overview : Overview.Model
     , transform : Transform.Model Id
     , history : History.Model Entry.Model
@@ -102,6 +109,7 @@ type alias Model =
     , networkCapabilities : NetworkCapabilities
     , pointerTool : PointerTool
     , modPressed : Bool
+    , shiftPressed : Bool -- Shift+click adds to the selection like Ctrl/Cmd+click
     , modKeyPressCount : Int -- see RuntimeModKeyHeld
     , showShortcutHints : Bool
     , openSelectionLists : List SelectionList -- multi-selection panel lists shown
@@ -230,6 +238,14 @@ shownPointerTool model =
 
     else
         model.pointerTool
+
+
+{-| Whether a click adds to the selection instead of replacing it: Ctrl/Cmd
+or Shift held. Users from other tools expect Shift, so both work.
+-}
+addsToSelection : Model -> Bool
+addsToSelection model =
+    model.modPressed || model.shiftPressed
 
 
 getSortedConceptsByWeight : Api.Data.TagSummary -> List String

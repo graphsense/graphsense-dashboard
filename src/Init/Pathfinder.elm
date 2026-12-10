@@ -56,6 +56,8 @@ init us =
                 |> Maybe.withDefault graphFilterInit
       , highlighting = Highlighting.init
       , filterInputs = Nothing
+      , focus = Nothing
+      , focusInputs = Nothing
       , overview =
             if us.overviewHidden == Just True then
                 { overviewInit | visibility = Overview.Hidden }
@@ -78,6 +80,7 @@ init us =
       , networkCapabilities = NetworkCapabilities.none
       , pointerTool = Drag
       , modPressed = False
+      , shiftPressed = False
       , modKeyPressCount = 0
       , showShortcutHints = False
       , openSelectionLists = []

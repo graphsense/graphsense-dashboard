@@ -71,7 +71,7 @@ utxoTx id inputs outputs totalOutput =
 
 txConfig : Config
 txConfig =
-    { fiatCode = "usd", tracingMode = TransactionTracingMode, protected = Set.empty }
+    { fiatCode = "usd", tracingMode = TransactionTracingMode }
 
 
 tiny : Model
@@ -314,10 +314,6 @@ suite =
                 \_ ->
                     GraphFilter.inputs txConfig tiny { chain | txs = Dict.insert (txId "t9") (accountTx "t9" "c" "d" "eth" (usd 1) 0) chain.txs }
                         |> Expect.notEqual (GraphFilter.inputs txConfig tiny chain)
-            , test "a newly protected address changes them" <|
-                \_ ->
-                    GraphFilter.inputs { txConfig | protected = Set.singleton (addr "c") } tiny chain
-                        |> Expect.notEqual (GraphFilter.inputs txConfig tiny chain)
             ]
         , describe "assets"
             [ test "hides transfers of an excluded asset" <|
@@ -359,11 +355,6 @@ suite =
                         |> .hiddenAddresses
                         |> Set.member (addr "d")
                         |> Expect.equal False
-            , test "a protected address is greyed, not hidden" <|
-                \_ ->
-                    GraphFilter.apply { txConfig | protected = Set.singleton (addr "c") } tiny chain
-                        |> (\r -> ( Set.toList r.hiddenAddresses, Set.toList r.greyedAddresses ))
-                        |> Expect.equal ( [], [ addr "c" ] )
             , test "a starting point is greyed, not hidden" <|
                 \_ ->
                     { chain | addresses = Dict.update (addr "c") (Maybe.map (s_isStartingPoint True)) chain.addresses }

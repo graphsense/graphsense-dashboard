@@ -55,6 +55,7 @@ import Model.Pathfinder.ContextMenu as ContextMenu
 import Model.Pathfinder.ConversionEdge as ConversionEdge
 import Model.Pathfinder.Deserialize exposing (Deserialized)
 import Model.Pathfinder.Error exposing (Error(..), InfoError(..))
+import Model.Pathfinder.Focus as Focus
 import Model.Pathfinder.GraphFilter as GraphFilter
 import Model.Pathfinder.History.Entry as Entry
 import Model.Pathfinder.Id as Id exposing (Id, TxsFilterId(..))
@@ -429,7 +430,6 @@ refreshHighlighting uc before model =
         filterConfig =
             { fiatCode = uc.preferredFiatCurrency
             , tracingMode = model.config.tracingMode
-            , protected = protectedFromFilter model
             }
 
         -- no filter, nothing to compare: `apply` returns at once
@@ -449,6 +449,7 @@ refreshHighlighting uc before model =
                 else
                     GraphFilter.apply filterConfig model.graphFilter model.network
             , showHidden = model.graphFilter.showHiddenGrey
+            , focus = Nothing
             }
 
         newlyHidden =
@@ -502,15 +503,101 @@ refreshHighlighting uc before model =
                     |> Notification.map (s_showClose False)
                     |> ShowNotificationEffect
                 ]
+
+        focusInputs =
+            model.focus
+                |> Maybe.map (\f -> Focus.inputs model.config.tracingMode next.filter f model.network)
+
+        nextWithFocus =
+            { next
+                | focus =
+                    case ( model.focus, focusInputs ) of
+                        ( Just f, Just fi ) ->
+                            if Just fi == model.focusInputs then
+                                model.highlighting.focus
+
+                            else
+                                Focus.apply model.config.tracingMode next.filter f model.network
+
+                        _ ->
+                            Nothing
+            }
     in
-    ( if next == model.highlighting then
-        { model | filterInputs = inputs }
+    ( if nextWithFocus == model.highlighting then
+        { model | filterInputs = inputs, focusInputs = focusInputs }
 
       else
-        { model | highlighting = next, filterInputs = inputs }
-            |> dropHiddenFromSelection next.filter
+        { model | highlighting = nextWithFocus, filterInputs = inputs, focusInputs = focusInputs }
+            |> dropHiddenFromSelection nextWithFocus.filter
     , notice
     )
+
+
+{-| The nodes focus mode starts from: the selected addresses and
+transactions; an aggregated edge stands for its two ends.
+-}
+focusAnchors : Model -> List Id
+focusAnchors model =
+    case model.selection of
+        SelectedAddress id ->
+            [ id ]
+
+        SelectedTx id ->
+            [ id ]
+
+        SelectedAggEdge ( a, b ) ->
+            [ a, b ]
+
+        MultiSelect items ->
+            items
+                |> List.map
+                    (\item ->
+                        case item of
+                            MSelectedAddress id ->
+                                id
+
+                            MSelectedTx id ->
+                                id
+                    )
+
+        _ ->
+            []
+
+
+{-| Focus on the selection; with focus on, F on the same selection leaves it,
+on another moves the focus there.
+-}
+toggleFocus : Model -> Model
+toggleFocus model =
+    case model.focus of
+        Just f ->
+            if f.anchors == focusAnchors model || List.isEmpty (focusAnchors model) then
+                { model | focus = Nothing }
+
+            else
+                startFocus model
+
+        Nothing ->
+            startFocus model
+
+
+startFocus : Model -> Model
+startFocus model =
+    case focusAnchors model of
+        [] ->
+            model
+
+        anchors ->
+            { model
+                | focus =
+                    Just
+                        { anchors = anchors
+                        , afterArrival =
+                            model.focus
+                                |> Maybe.map .afterArrival
+                                |> Maybe.withDefault False
+                        }
+            }
 
 
 {-| What the graph highlights for search.
@@ -549,18 +636,6 @@ searchHighlight model =
 
     else
         base
-
-
-{-| Addresses a filter greys instead of hiding: annotated ones (starting
-points are handled by the filter itself). A selection protects nothing: a
-selected node the filters hide leaves the selection instead, see
-`dropHiddenFromSelection`.
--}
-protectedFromFilter : Model -> Set Id
-protectedFromFilter model =
-    Annotations.toList model.annotations
-        |> List.map Tuple.first
-        |> Set.fromList
 
 
 {-| Takes what the filters hide out of the selection, so no details panel or
@@ -1343,12 +1418,38 @@ updateByMsg uc msg model =
         UserReleasedModKey ->
             n { model | modPressed = False, showShortcutHints = False, showModSelecting = False }
 
+        UserPressedShiftKey ->
+            n { model | shiftPressed = True }
+
+        UserReleasedShiftKey ->
+            n { model | shiftPressed = False }
+
         UserReleasedEscape ->
             if model.onGraphSearch.visible then
                 n { model | onGraphSearch = OnGraphSearchUpdate.close }
 
+            else if model.focus /= Nothing then
+                -- Escape leaves focus first, the selection stays
+                n { model | focus = Nothing }
+
             else
                 unselect model |> Tuple.mapFirst (s_details Nothing)
+
+        UserPressedFocusKey ->
+            n (toggleFocus model)
+
+        UserClickedFocus ->
+            n (startFocus { model | contextMenu = Nothing })
+
+        UserClickedToolbarFocus ->
+            -- like F: on for the selection, off again on the same selection
+            n (toggleFocus model)
+
+        UserClickedExitFocus ->
+            n { model | focus = Nothing }
+
+        UserToggledFocusAfterArrival ->
+            n { model | focus = model.focus |> Maybe.map (\f -> { f | afterArrival = not f.afterArrival }) }
 
         UserReleasedDeleteKey ->
             deleteSelection model
@@ -2139,7 +2240,7 @@ updateByMsg uc msg model =
                         |> s_toolbarHovercard Nothing
                         |> s_contextMenu Nothing
             in
-            if click && not model.modPressed then
+            if click && not (addsToSelection model) then
                 unselect m1
 
             else
@@ -2197,7 +2298,7 @@ updateByMsg uc msg model =
                                     List.filter isInBBoxAddr (Dict.values model.network.addresses) |> List.map (.id >> MSelectedAddress)
 
                                 modelS =
-                                    multiSelect model (selectedTxs ++ selectedAdr) model.modPressed
+                                    multiSelect model (selectedTxs ++ selectedAdr) (addsToSelection model)
                             in
                             n
                                 { modelS
@@ -2316,7 +2417,7 @@ updateByMsg uc msg model =
                         _ ->
                             NoDragging
             }
-                |> (if not model.modPressed && model.pointerTool == Select then
+                |> (if not (addsToSelection model) && model.pointerTool == Select then
                         unselect
 
                     else
@@ -2334,7 +2435,7 @@ updateByMsg uc msg model =
                         _ ->
                             NoDragging
             }
-                |> (if not model.modPressed then
+                |> (if not (addsToSelection model) then
                         unselect
 
                     else
@@ -2626,7 +2727,7 @@ updateByMsg uc msg model =
                     n model
 
         UserClickedAddress id ->
-            if model.modPressed || model.pointerTool == Select then
+            if addsToSelection model || model.pointerTool == Select then
                 toggleMultiSelect model (MSelectedAddress id)
                     |> n
 
@@ -4749,7 +4850,7 @@ userClickedAggEdgeCheckboxInTable dir anchorId data model =
 
 userClickedTx : Update.Config -> Id -> Model -> ( Model, List Effect )
 userClickedTx uc id model =
-    if model.modPressed || model.pointerTool == Select then
+    if addsToSelection model || model.pointerTool == Select then
         let
             modelS =
                 toggleMultiSelect model (MSelectedTx id)
@@ -6036,6 +6137,7 @@ unselect model =
         |> s_details Nothing
         |> s_selection NoSelection
         |> s_modPressed False
+        |> s_shiftPressed False
     , []
     )
 

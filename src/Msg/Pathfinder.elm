@@ -80,9 +80,16 @@ type Msg
     | UserSortedSelectedTxs Table.State
     | UserPressedModKey
     | UserReleasedModKey
+    | UserPressedShiftKey
+    | UserReleasedShiftKey
     | RuntimeModKeyHeld Int
     | RuntimeModKeyHeldBriefly Int
     | UserReleasedEscape
+    | UserPressedFocusKey
+    | UserClickedFocus
+    | UserClickedToolbarFocus
+    | UserClickedExitFocus
+    | UserToggledFocusAfterArrival
     | UserPressedHotkey String
     | UserPressedArrowKey Direction
     | UserPressedArrowKeyUp

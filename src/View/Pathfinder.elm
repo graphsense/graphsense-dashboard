@@ -55,6 +55,7 @@ import View.Locale as Locale
 import View.Pathfinder.AddressDetails as AddressDetails
 import View.Pathfinder.ContextMenuItem as ContextMenuItem
 import View.Pathfinder.ConversionDetails as ConversionDetails
+import View.Pathfinder.Focus as FocusView
 import View.Pathfinder.GraphFilter as GraphFilterView
 import View.Pathfinder.Network as Network
 import View.Pathfinder.Overview as OverviewView
@@ -272,6 +273,14 @@ contextMenuView pluginStates vc model ( coords, menu ) =
                                         True
                                 )
                             |> ContextMenuItem.view vc
+                        , { msg = UserClickedFocus
+
+                          -- hand-drawn until it is in Figma
+                          , icon = FocusView.icon
+                          , text = Locale.string vc.locale "Focus"
+                          }
+                            |> ContextMenuItem.init
+                            |> ContextMenuItem.view vc
                         , { msg = UserClickedContextMenuIdToClipboard menu
                           , icon = HIcons.iconsCopyS {}
                           , text = "Copy address ID"
@@ -364,6 +373,14 @@ contextMenuView pluginStates vc model ( coords, menu ) =
                                     _ ->
                                         True
                                 )
+                            |> ContextMenuItem.view vc
+                        , { msg = UserClickedFocus
+
+                          -- hand-drawn until it is in Figma
+                          , icon = FocusView.icon
+                          , text = Locale.string vc.locale "Focus"
+                          }
+                            |> ContextMenuItem.init
                             |> ContextMenuItem.view vc
                         , { msg = UserClickedContextMenuIdToClipboard menu
                           , icon = HIcons.iconsCopyS {}
@@ -508,6 +525,26 @@ topCenterPanel pluginStates vc gc model =
 
                         _ ->
                             True
+                , focusDisabled =
+                    model.focus
+                        == Nothing
+                        && (case model.selection of
+                                Pathfinder.SelectedAddress _ ->
+                                    False
+
+                                Pathfinder.SelectedTx _ ->
+                                    False
+
+                                Pathfinder.SelectedAggEdge _ ->
+                                    False
+
+                                Pathfinder.MultiSelect items ->
+                                    List.isEmpty items
+
+                                _ ->
+                                    True
+                           )
+                , focusActive = model.focus /= Nothing
                 , pointerTool = Pathfinder.shownPointerTool model
                 , exportName = model.name
                 , export =
@@ -521,7 +558,20 @@ topCenterPanel pluginStates vc gc model =
             [ css [ Css.property "pointer-events" "all", Css.position Css.relative, Css.overflow Css.visible ] ]
             [ graphActionsView vc gc model
             ]
-        , GraphFilterView.statusRow vc model
+        , -- a line of its own below the toolbar: focus, then the filter chips
+          div
+            [ css
+                [ Css.displayFlex
+                , Css.alignItems Css.center
+                , Css.flexWrap Css.wrap
+                , Css.property "gap" "8px"
+                , Css.property "flex-basis" "100%"
+                , Css.property "pointer-events" "none"
+                ]
+            ]
+            [ FocusView.chips vc model
+            , GraphFilterView.statusRow vc model
+            ]
         ]
 
 

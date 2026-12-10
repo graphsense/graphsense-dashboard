@@ -25,10 +25,10 @@ Rules:
     output shown, it is the sum of the inputs shown; with neither, the total
     output.
   - An address is hidden when it has transfers on the graph but none of them
-    is visible. Protected addresses (starting points, plus what the caller
-    passes: annotated) are kept instead (`greyedAddresses`: drawn
-    normally, dimmed in grey mode). Addresses without any
-    transfer on the graph are never touched.
+    is visible. Starting points are kept instead (`greyedAddresses`: drawn
+    normally, dimmed in grey mode). Annotated addresses are filtered like any
+    other (design review 2026-12-10). Addresses without any transfer on the
+    graph are never touched.
   - In the aggregated tracing mode, an edge passes on its total fiat value and
     its assets; the time filter does not apply (edge totals have no time).
 
@@ -145,7 +145,6 @@ type TimeMode
 type alias Config =
     { fiatCode : String
     , tracingMode : TracingMode
-    , protected : Set Id
     }
 
 
@@ -248,7 +247,7 @@ applyTx config model network =
                     ( Set.empty, Set.empty )
 
         ( hiddenAddresses, greyedAddresses ) =
-            splitProtected config network (Set.diff touched active)
+            splitProtected network (Set.diff touched active)
     in
     { emptyResult
         | hiddenTxs = hiddenTxs
@@ -293,7 +292,7 @@ applyAgg config model network =
                     ( Set.empty, Set.empty )
 
         ( hiddenAddresses, greyedAddresses ) =
-            splitProtected config network (Set.diff touched active)
+            splitProtected network (Set.diff touched active)
     in
     { emptyResult
         | hiddenAggEdges = hiddenAggEdges
@@ -302,17 +301,13 @@ applyAgg config model network =
     }
 
 
-splitProtected : Config -> Network -> Set Id -> ( Set Id, Set Id )
-splitProtected config network =
+splitProtected : Network -> Set Id -> ( Set Id, Set Id )
+splitProtected network =
     Set.partition
         (\id ->
-            not
-                (Set.member id config.protected
-                    || (Dict.get id network.addresses
-                            |> Maybe.map .isStartingPoint
-                            |> Maybe.withDefault False
-                       )
-                )
+            Dict.get id network.addresses
+                |> Maybe.map (.isStartingPoint >> not)
+                |> Maybe.withDefault True
         )
 
 

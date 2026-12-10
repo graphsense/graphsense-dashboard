@@ -356,7 +356,6 @@ statusRow vc model =
                     [ testId "gs-filter-status"
                     , css
                         [ Css.flexWrap Css.wrap
-                        , Css.property "flex-basis" "100%"
                         , Css.property "pointer-events" "all"
                         , Css.fontSize (Css.px 12)
                         ]

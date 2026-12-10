@@ -4,6 +4,7 @@ module Util.Pathfinder.Shortcuts exposing
     , chord
     , deleteSelection
     , export
+    , focus
     , hintDelayMs
     , modKeyLabel
     , modSelectingDelayMs
@@ -108,6 +109,11 @@ navigate =
     Shortcut [ "←", "→", "↑", "↓" ] False "Move the selection along the graph"
 
 
+focus : Shortcut
+focus =
+    Shortcut [ "F" ] False "Focus on the selection"
+
+
 escape : Shortcut
 escape =
     Shortcut [ "Esc" ] False "Close search or dialog"
@@ -128,6 +134,7 @@ all =
     , selectAll
     , multiSelect
     , deleteSelection
+    , focus
     , navigate
     , escape
     ]

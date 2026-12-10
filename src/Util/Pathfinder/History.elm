@@ -82,6 +82,12 @@ shallPushHistory msg _ =
         UserReleasedModKey ->
             False
 
+        UserPressedShiftKey ->
+            False
+
+        UserReleasedShiftKey ->
+            False
+
         RuntimeModKeyHeld _ ->
             False
 
@@ -89,6 +95,21 @@ shallPushHistory msg _ =
             False
 
         UserReleasedEscape ->
+            False
+
+        UserPressedFocusKey ->
+            False
+
+        UserClickedFocus ->
+            False
+
+        UserClickedToolbarFocus ->
+            False
+
+        UserClickedExitFocus ->
+            False
+
+        UserToggledFocusAfterArrival ->
             False
 
         UserPressedHotkey _ ->
