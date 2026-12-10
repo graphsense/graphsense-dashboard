@@ -126,6 +126,11 @@ typeInMainSearch q =
         >> App.step NoOp
 
 
+annotate : String -> String -> App -> App
+annotate a note =
+    App.mapModel (\m -> { m | annotations = Annotations.set (addr a) note Nothing m.annotations })
+
+
 openCtrlF : String -> App -> App
 openCtrlF q =
     App.mapModel
@@ -299,14 +304,15 @@ suite =
                         , hiddenAddresses >> Expect.equal [ addr "c" ]
                         , App.model >> .selection >> Expect.equal NoSelection
                         ]
-        , test "an annotated address is greyed, not hidden" <|
+        , test "an annotated address is filtered like any other" <|
             \_ ->
                 graph
                     |> App.mapModel (\m -> { m | annotations = Annotations.set (addr "c") "note" Nothing m.annotations })
                     |> filter GraphFilterMsg.UserToggledHideTiny
                     |> Expect.all
-                        [ expectAddressNodes 4
-                        , App.model >> .highlighting >> .filter >> .greyedAddresses >> Set.toList >> Expect.equal [ addr "c" ]
+                        [ expectAddressNodes 3
+                        , hiddenAddresses >> Expect.equal [ addr "c" ]
+                        , App.model >> .highlighting >> .filter >> .greyedAddresses >> Expect.equal Set.empty
                         ]
         , test "a multi-selection keeps what the filters leave on the graph" <|
             \_ ->
@@ -407,6 +413,24 @@ suite =
                 \_ -> graph |> openCtrlF "c" |> lookOf "a" |> Expect.equal (Just Dimmed)
             , test "Ctrl+F: a query without a match greys nothing either" <|
                 \_ -> graph |> openCtrlF "zzz" |> lookOf "a" |> Expect.equal (Just NoHighlight)
+            , test "the main search finds an address by its note" <|
+                \_ ->
+                    graph
+                        |> annotate "b" "Payout wallet"
+                        |> typeInMainSearch "payout"
+                        |> Expect.all
+                            [ lookOf "b" >> Expect.equal (Just NoHighlight)
+                            , lookOf "a" >> Expect.equal (Just Dimmed)
+                            ]
+            , test "Ctrl+F finds an address by its note" <|
+                \_ ->
+                    graph
+                        |> annotate "b" "Payout wallet"
+                        |> openCtrlF "payout"
+                        |> Expect.all
+                            [ lookOf "b" >> Expect.notEqual (Just Dimmed)
+                            , lookOf "a" >> Expect.equal (Just Dimmed)
+                            ]
             , test "an open Ctrl+F search wins over the main search" <|
                 \_ ->
                     graph

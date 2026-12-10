@@ -48,8 +48,8 @@ forNode h id =
         hidden h
 
     else if Set.member id h.filter.greyedAddresses && h.showHidden then
-        -- kept although the filters would remove it (starting point,
-        -- annotated, selected): drawn normally, grey only in grey mode
+        -- a starting point, kept although the filters would remove it:
+        -- drawn normally, grey only in grey mode
         Just FilteredOut
 
     else

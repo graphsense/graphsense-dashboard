@@ -425,7 +425,6 @@ refreshHighlighting uc before model =
         filterConfig =
             { fiatCode = uc.preferredFiatCurrency
             , tracingMode = model.config.tracingMode
-            , protected = protectedFromFilter model
             }
 
         -- no filter, nothing to compare: `apply` returns at once
@@ -545,18 +544,6 @@ searchHighlight model =
 
     else
         base
-
-
-{-| Addresses a filter greys instead of hiding: annotated ones (starting
-points are handled by the filter itself). A selection protects nothing: a
-selected node the filters hide leaves the selection instead, see
-`dropHiddenFromSelection`.
--}
-protectedFromFilter : Model -> Set Id
-protectedFromFilter model =
-    Annotations.toList model.annotations
-        |> List.map Tuple.first
-        |> Set.fromList
 
 
 {-| Takes what the filters hide out of the selection, so no details panel or
