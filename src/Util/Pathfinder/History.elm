@@ -82,6 +82,12 @@ shallPushHistory msg _ =
         UserReleasedModKey ->
             False
 
+        UserPressedShiftKey ->
+            False
+
+        UserReleasedShiftKey ->
+            False
+
         RuntimeModKeyHeld _ ->
             False
 

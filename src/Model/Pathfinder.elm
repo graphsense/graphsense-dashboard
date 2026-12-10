@@ -1,4 +1,4 @@
-module Model.Pathfinder exposing (Details(..), DraggingOffset, ExportImage(..), HavingTags(..), Hovered(..), ImageExport, Model, MultiAdd, coordsWithUnit, getHavingTags, getImageExport, getSelectedTxs, getSortedConceptsByWeight, getTagSummary, getVisibleTxs, graphId, isLiteNetwork, shownPointerTool, supports, unit)
+module Model.Pathfinder exposing (Details(..), DraggingOffset, ExportImage(..), HavingTags(..), Hovered(..), ImageExport, Model, MultiAdd, addsToSelection, coordsWithUnit, getHavingTags, getImageExport, getSelectedTxs, getSortedConceptsByWeight, getTagSummary, getVisibleTxs, graphId, isLiteNetwork, shownPointerTool, supports, unit)
 
 import Api.Data exposing (Actor, Cluster)
 import AssocList
@@ -102,6 +102,7 @@ type alias Model =
     , networkCapabilities : NetworkCapabilities
     , pointerTool : PointerTool
     , modPressed : Bool
+    , shiftPressed : Bool -- Shift+click adds to the selection like Ctrl/Cmd+click
     , modKeyPressCount : Int -- see RuntimeModKeyHeld
     , showShortcutHints : Bool
     , openSelectionLists : List SelectionList -- multi-selection panel lists shown
@@ -230,6 +231,14 @@ shownPointerTool model =
 
     else
         model.pointerTool
+
+
+{-| Whether a click adds to the selection instead of replacing it: Ctrl/Cmd
+or Shift held. Users from other tools expect Shift, so both work.
+-}
+addsToSelection : Model -> Bool
+addsToSelection model =
+    model.modPressed || model.shiftPressed
 
 
 getSortedConceptsByWeight : Api.Data.TagSummary -> List String

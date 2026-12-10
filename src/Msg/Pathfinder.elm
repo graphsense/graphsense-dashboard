@@ -80,6 +80,8 @@ type Msg
     | UserSortedSelectedTxs Table.State
     | UserPressedModKey
     | UserReleasedModKey
+    | UserPressedShiftKey
+    | UserReleasedShiftKey
     | RuntimeModKeyHeld Int
     | RuntimeModKeyHeldBriefly Int
     | UserReleasedEscape

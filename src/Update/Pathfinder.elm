@@ -1326,6 +1326,12 @@ updateByMsg uc msg model =
         UserReleasedModKey ->
             n { model | modPressed = False, showShortcutHints = False, showModSelecting = False }
 
+        UserPressedShiftKey ->
+            n { model | shiftPressed = True }
+
+        UserReleasedShiftKey ->
+            n { model | shiftPressed = False }
+
         UserReleasedEscape ->
             if model.onGraphSearch.visible then
                 n { model | onGraphSearch = OnGraphSearchUpdate.close }
@@ -2122,7 +2128,7 @@ updateByMsg uc msg model =
                         |> s_toolbarHovercard Nothing
                         |> s_contextMenu Nothing
             in
-            if click && not model.modPressed then
+            if click && not (addsToSelection model) then
                 unselect m1
 
             else
@@ -2180,7 +2186,7 @@ updateByMsg uc msg model =
                                     List.filter isInBBoxAddr (Dict.values model.network.addresses) |> List.map (.id >> MSelectedAddress)
 
                                 modelS =
-                                    multiSelect model (selectedTxs ++ selectedAdr) model.modPressed
+                                    multiSelect model (selectedTxs ++ selectedAdr) (addsToSelection model)
                             in
                             n
                                 { modelS
@@ -2299,7 +2305,7 @@ updateByMsg uc msg model =
                         _ ->
                             NoDragging
             }
-                |> (if not model.modPressed && model.pointerTool == Select then
+                |> (if not (addsToSelection model) && model.pointerTool == Select then
                         unselect
 
                     else
@@ -2317,7 +2323,7 @@ updateByMsg uc msg model =
                         _ ->
                             NoDragging
             }
-                |> (if not model.modPressed then
+                |> (if not (addsToSelection model) then
                         unselect
 
                     else
@@ -2609,7 +2615,7 @@ updateByMsg uc msg model =
                     n model
 
         UserClickedAddress id ->
-            if model.modPressed || model.pointerTool == Select then
+            if addsToSelection model || model.pointerTool == Select then
                 toggleMultiSelect model (MSelectedAddress id)
                     |> n
 
@@ -4724,7 +4730,7 @@ userClickedAggEdgeCheckboxInTable dir anchorId data model =
 
 userClickedTx : Update.Config -> Id -> Model -> ( Model, List Effect )
 userClickedTx uc id model =
-    if model.modPressed || model.pointerTool == Select then
+    if addsToSelection model || model.pointerTool == Select then
         let
             modelS =
                 toggleMultiSelect model (MSelectedTx id)
@@ -6011,6 +6017,7 @@ unselect model =
         |> s_details Nothing
         |> s_selection NoSelection
         |> s_modPressed False
+        |> s_shiftPressed False
     , []
     )
 
