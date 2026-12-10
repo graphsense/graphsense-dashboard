@@ -250,6 +250,7 @@ surface =
 
     -- Effect.Api
     , ref Effect.Api.BulkGetAddressClusterEffect
+    , ref Effect.Api.GetActorEffect
     , ref Effect.Api.GetAddressEffect
     , ref Effect.Api.GetAddressTagSummaryEffect
     , ref Effect.Api.GetAddressTxsEffect
