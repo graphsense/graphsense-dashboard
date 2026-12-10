@@ -96,6 +96,17 @@ toKeyDown { key, modHeld, repeat } =
         "ArrowDown" ->
             UserPressedArrowKeyDown |> onlyFireOutsideOfTextInput
 
+        "f" ->
+            -- Ctrl/Cmd+F: find on graph; plain F: focus on the selection
+            if repeat then
+                Decode.fail "not handled"
+
+            else if modHeld then
+                UserPressedHotkey key |> Decode.succeed
+
+            else
+                UserPressedFocusKey |> onlyFireOutsideOfTextInput
+
         _ ->
             if not modHeld || repeat then
                 Decode.fail "not handled"

@@ -19,6 +19,7 @@ A `Nothing` from the functions below means: do not draw it.
 
 -}
 
+import Model.Pathfinder.Focus as Focus
 import Model.Pathfinder.GraphFilter as GraphFilter
 import Model.Pathfinder.Id exposing (Id)
 import Model.Pathfinder.SearchBox as SearchBox exposing (Highlight(..))
@@ -29,6 +30,9 @@ type alias Highlighting =
     { search : SearchBox.Model
     , filter : GraphFilter.Result
     , showHidden : Bool
+
+    -- focus mode: what is outside is dimmed like a search miss
+    , focus : Maybe Focus.Result
     }
 
 
@@ -37,6 +41,7 @@ init =
     { search = SearchBox.empty
     , filter = GraphFilter.emptyResult
     , showHidden = False
+    , focus = Nothing
     }
 
 
@@ -52,6 +57,9 @@ forNode h id =
         -- drawn normally, grey only in grey mode
         Just FilteredOut
 
+    else if outOfFocus h (\f -> Set.member id f.nodes) then
+        Just Dimmed
+
     else
         Just (SearchBox.highlightFor h.search id)
 
@@ -62,6 +70,9 @@ forConversion : Highlighting -> ( Id, Id ) -> List Id -> Maybe Highlight
 forConversion h key ids =
     if Set.member key h.filter.hiddenConversions then
         hidden h
+
+    else if outOfFocus h (\f -> Set.member key f.conversions) then
+        Just Dimmed
 
     else
         Just (SearchBox.highlightForAny h.search ids)
@@ -74,6 +85,9 @@ forAggEdge h ( a, b ) =
     if Set.member ( a, b ) h.filter.hiddenAggEdges then
         hidden h
 
+    else if outOfFocus h (\f -> Set.member ( a, b ) f.aggEdges) then
+        Just Dimmed
+
     else
         Just (SearchBox.highlightForAny h.search [ a, b ])
 
@@ -85,3 +99,13 @@ hidden h =
 
     else
         Nothing
+
+
+outOfFocus : Highlighting -> (Focus.Result -> Bool) -> Bool
+outOfFocus h inFocus =
+    case h.focus of
+        Just f ->
+            not (inFocus f)
+
+        Nothing ->
+            False

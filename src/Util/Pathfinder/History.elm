@@ -97,6 +97,21 @@ shallPushHistory msg _ =
         UserReleasedEscape ->
             False
 
+        UserPressedFocusKey ->
+            False
+
+        UserClickedFocus ->
+            False
+
+        UserClickedToolbarFocus ->
+            False
+
+        UserClickedExitFocus ->
+            False
+
+        UserToggledFocusAfterArrival ->
+            False
+
         UserPressedHotkey _ ->
             False
 

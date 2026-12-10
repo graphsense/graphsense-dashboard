@@ -14,6 +14,7 @@ import Util.Pathfinder.Shortcuts as Shortcuts
 import Util.View exposing (onClickWithStop, testId)
 import Util.View.Loadingspinner as Loadingspinner
 import View.Locale as Locale
+import View.Pathfinder.Focus as FocusView
 import View.Pathfinder.GraphFilter as GraphFilterView
 
 
@@ -23,6 +24,10 @@ type alias Config =
     , deleteDisabled : Bool
     , newDisabled : Bool
     , annotateDisabled : Bool
+
+    -- nothing selected and focus off
+    , focusDisabled : Bool
+    , focusActive : Bool
     , pointerTool : PointerTool
     , exportName : String
     , alignHorizontalDisabled : Bool
@@ -60,9 +65,12 @@ view vc config =
                    )
 
         highlightBackground pointer =
+            highlightBackgroundWhen (config.pointerTool == pointer)
+
+        highlightBackgroundWhen on =
             [ Css.important <|
                 Css.property "background-color" <|
-                    if config.pointerTool == pointer then
+                    if on then
                         Theme.Colors.toolbarHighlight
 
                     else
@@ -74,10 +82,6 @@ view vc config =
         (SettingsComponents.toolbarAttributes
             |> Rs.s_iconsDelete
                 (iconsAttrWithHint "gs-toolbar-delete" "Delete" (Just Shortcuts.deleteSelection) config.deleteDisabled UserClickedToolbarDeleteIcon)
-            |> Rs.s_iconsAnnotate
-                (id (toolbarHovercardTypeToId Annotation)
-                    :: iconsAttr "gs-toolbar-annotate" "Annotate" config.annotateDisabled UserToggleAnnotationSettings
-                )
             |> Rs.s_iconsNewFile
                 (iconsAttr "gs-toolbar-new" "Restart" config.newDisabled UserClickedRestart)
             |> Rs.s_iconsSelectionTool
@@ -115,6 +119,28 @@ view vc config =
                         ]
          in
          SettingsComponents.toolbarInstances
+            |> Rs.s_iconsAnnotate
+                -- Focus sits right of Annotate, hand-placed until the
+                -- toolbar in Figma has a slot and an icon for it
+                (Just
+                    (div [ css [ Css.displayFlex, Css.alignItems Css.center, Css.property "gap" "2px" ] ]
+                        [ Icons.iconsAnnotateWithAttributes
+                            (Icons.iconsAnnotateAttributes
+                                |> Rs.s_root
+                                    (id (toolbarHovercardTypeToId Annotation)
+                                        :: iconsAttr "gs-toolbar-annotate" "Annotate" config.annotateDisabled UserToggleAnnotationSettings
+                                    )
+                                |> Rs.s_highlight [ css [ Css.property "fill" Theme.Colors.greyBlue500 |> Css.important ] ]
+                            )
+                            {}
+                        , div
+                            (css (highlightBackgroundWhen config.focusActive)
+                                :: iconsAttrWithHint "gs-toolbar-focus" "Focus" (Just Shortcuts.focus) config.focusDisabled UserClickedToolbarFocus
+                            )
+                            [ FocusView.iconWithColor Theme.Colors.greyBlue500 ]
+                        ]
+                    )
+                )
             |> Rs.s_graphFilter
                 (Just (GraphFilterView.toolbarButton vc { activeFilters = config.activeFilters, open = config.filterOpen }))
             |> Rs.s_iconsDisplayConfiguration

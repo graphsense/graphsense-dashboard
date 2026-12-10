@@ -85,6 +85,11 @@ type Msg
     | RuntimeModKeyHeld Int
     | RuntimeModKeyHeldBriefly Int
     | UserReleasedEscape
+    | UserPressedFocusKey
+    | UserClickedFocus
+    | UserClickedToolbarFocus
+    | UserClickedExitFocus
+    | UserToggledFocusAfterArrival
     | UserPressedHotkey String
     | UserPressedArrowKey Direction
     | UserPressedArrowKeyUp

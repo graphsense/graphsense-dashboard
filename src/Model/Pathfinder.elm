@@ -20,6 +20,7 @@ import Model.Pathfinder.Colors exposing (ScopedColorAssignment)
 import Model.Pathfinder.ContextMenu exposing (ContextMenu)
 import Model.Pathfinder.ConversionDetails exposing (ConversionDetailsModel)
 import Model.Pathfinder.Deserialize exposing (DeserializedThing)
+import Model.Pathfinder.Focus as Focus
 import Model.Pathfinder.GraphFilter as GraphFilter
 import Model.Pathfinder.Highlighting exposing (Highlighting)
 import Model.Pathfinder.History.Entry as Entry
@@ -94,6 +95,12 @@ type alias Model =
 
     -- what `highlighting.filter` was computed from, see GraphFilter.inputs
     , filterInputs : Maybe GraphFilter.Inputs
+
+    -- focus mode (F): view state like the filters, see Model.Pathfinder.Focus
+    , focus : Maybe Focus.Model
+
+    -- what `highlighting.focus` was computed from
+    , focusInputs : Maybe Focus.Inputs
     , overview : Overview.Model
     , transform : Transform.Model Id
     , history : History.Model Entry.Model
