@@ -63,7 +63,42 @@ fold before after rightSide =
 -}
 press : List Int -> StripPoint -> Msg
 press barDays =
-    UserPressedStrip (List.map (\d -> days d d) barDays)
+    UserPressedStrip (List.map (\d -> days d d) barDays) noGeometry
+
+
+{-| A press without page geometry: the drag follows only the strip's own
+mouse events.
+-}
+noGeometry : GraphFilter.StripGeometry
+noGeometry =
+    { left = 0, zones = [] }
+
+
+{-| A strip at page x 100 with days 10 to 20, 10 px each: the left half of a
+day points at its start, the right half at its end.
+-}
+geometry : GraphFilter.StripGeometry
+geometry =
+    { left = 100
+    , zones =
+        List.range 10 20
+            |> List.concatMap
+                (\d ->
+                    let
+                        x =
+                            toFloat (d - 10) * 10
+                    in
+                    [ ( x, x + 5, leftOf d (Just d) ), ( x + 5, x + 10, rightOf d (Just d) ) ]
+                )
+    }
+
+
+{-| A grab on an end line of the picked range: `otherEnd` (a day start)
+stays.
+-}
+grab : Int -> Msg
+grab otherEnd =
+    UserGrabbedStripEdge (List.map (\d -> days d d) bars) geometry { nearest = Nothing, edge = start otherEnd, slot = days 12 15 }
 
 
 bars : List Int
@@ -193,6 +228,30 @@ suite =
             \_ ->
                 run [ UserChangedDay "1970-01-11", press bars (leftOf 15 (Just 15)), UserEnteredStrip (rightOf 18 (Just 18)), UserReleasedStrip ]
                     |> expectTime DateRange (Just (days 15 18))
+        , test "dragging the end line moves only the end" <|
+            \_ ->
+                run [ press bars (leftOf 12 (Just 12)), UserEnteredStrip (rightOf 15 (Just 15)), UserReleasedStrip, grab 12, UserMovedStripPointer 187, UserReleasedStrip ]
+                    |> expectTime DateRange (Just (days 12 18))
+        , test "dragging the start line moves only the start" <|
+            \_ ->
+                run [ press bars (leftOf 12 (Just 12)), UserEnteredStrip (rightOf 15 (Just 15)), UserReleasedStrip, grab 16, UserMovedStripPointer 112, UserReleasedStrip ]
+                    |> expectTime DateRange (Just (days 11 15))
+        , test "an end line grabbed and let go without moving changes nothing" <|
+            \_ ->
+                run [ press bars (leftOf 12 (Just 12)), UserEnteredStrip (rightOf 15 (Just 15)), UserReleasedStrip, grab 12, UserReleasedStrip ]
+                    |> expectTime DateRange (Just (days 12 15))
+        , test "a drag follows the pointer off the strip by its x" <|
+            \_ ->
+                run [ UserPressedStrip (List.map (\d -> days d d) bars) geometry (leftOf 12 (Just 12)), UserMovedStripPointer 157, UserReleasedStrip ]
+                    |> expectTime DateRange (Just (days 12 15))
+        , test "past the strip's right end a drag reaches the last day" <|
+            \_ ->
+                run [ UserPressedStrip (List.map (\d -> days d d) bars) geometry (leftOf 12 (Just 12)), UserMovedStripPointer 1000, UserReleasedStrip ]
+                    |> expectTime DateRange (Just (days 12 20))
+        , test "past the strip's left end a drag reaches the first day" <|
+            \_ ->
+                run [ UserPressedStrip (List.map (\d -> days d d) bars) geometry (rightOf 15 (Just 15)), UserMovedStripPointer 0, UserReleasedStrip ]
+                    |> expectTime DateRange (Just (days 10 15))
         , test "leaving the strip without a drag picks nothing" <|
             \_ -> run [ UserLeftStrip (Just (rightOf 20 (Just 20))) ] |> expectTime AnyTime Nothing
         , test "one day keeps the first day of a range" <|

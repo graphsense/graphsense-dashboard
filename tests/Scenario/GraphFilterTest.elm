@@ -14,6 +14,7 @@ import Fixtures.Api as Fixture
 import Html.Attributes
 import Html.Styled
 import Json.Decode
+import Json.Encode
 import Model.Graph.Transform as Transform
 import Model.Notification as Notification
 import Model.Pathfinder.GraphFilter as GraphFilter exposing (Period)
@@ -669,7 +670,7 @@ suite =
                 , test "no tooltips while a period is dragged" <|
                     \_ ->
                         graph
-                            |> filter (GraphFilterMsg.UserPressedStrip [] (dayPoint 10))
+                            |> filter (GraphFilterMsg.UserPressedStrip [] { left = 0, zones = [] } (dayPoint 10))
                             |> popover
                             |> tipTexts
                             |> Query.count (Expect.equal 0)
@@ -681,6 +682,23 @@ suite =
                                 [ Query.find [ byTestId "gs-filter-strip-first" ] >> Query.has [ Selector.text "11 Jan 1970" ]
                                 , Query.find [ byTestId "gs-filter-strip-last" ] >> Query.has [ Selector.text "21 Jan 1970" ]
                                 ]
+                , test "a press beside the bars of a short case starts at the strip's first edge" <|
+                    \_ ->
+                        transfersOn [ 10, 12 ]
+                            |> popover
+                            |> Query.find [ byTestId "gs-filter-strip-catcher" ]
+                            |> Event.simulate (Event.custom "mousedown" (Json.Encode.object [ ( "clientX", Json.Encode.float 0 ), ( "offsetX", Json.Encode.float 0 ) ]))
+                            |> Event.toResult
+                            |> Result.map
+                                (\m ->
+                                    case m of
+                                        GraphFilterMsg (GraphFilterMsg.UserPressedStrip _ _ point) ->
+                                            Just (Time.posixToMillis point.edge)
+
+                                        _ ->
+                                            Nothing
+                                )
+                            |> Expect.equal (Ok (Just (day 10 * 1000)))
                 , test "the halves of an empty day snap to its edges and click its nearest bar" <|
                     \_ ->
                         -- transfers on days 10 and 14: slot 1 is day 11, empty
@@ -721,7 +739,7 @@ suite =
                         Expect.all
                             [ popover >> Query.findAll [ byTestId "gs-filter-strip-range" ] >> Query.count (Expect.equal 0)
                             , filter (GraphFilterMsg.UserChangedDay "1970-01-11") >> popover >> Query.findAll [ byTestId "gs-filter-strip-range" ] >> Query.count (Expect.equal 1)
-                            , filter (GraphFilterMsg.UserPressedStrip [] (dayPoint 10))
+                            , filter (GraphFilterMsg.UserPressedStrip [] { left = 0, zones = [] } (dayPoint 10))
                                 >> filter (GraphFilterMsg.UserEnteredStrip (dayPoint 12))
                                 >> popover
                                 >> Query.findAll [ byTestId "gs-filter-strip-range" ]

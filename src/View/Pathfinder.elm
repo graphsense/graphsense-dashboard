@@ -274,9 +274,7 @@ contextMenuView pluginStates vc model ( coords, menu ) =
                                 )
                             |> ContextMenuItem.view vc
                         , { msg = UserClickedFocus
-
-                          -- hand-drawn until it is in Figma
-                          , icon = FocusView.icon
+                          , icon = HIcons.iconsFocusS {}
                           , text = Locale.string vc.locale "Focus"
                           }
                             |> ContextMenuItem.init
@@ -375,9 +373,7 @@ contextMenuView pluginStates vc model ( coords, menu ) =
                                 )
                             |> ContextMenuItem.view vc
                         , { msg = UserClickedFocus
-
-                          -- hand-drawn until it is in Figma
-                          , icon = FocusView.icon
+                          , icon = HIcons.iconsFocusS {}
                           , text = Locale.string vc.locale "Focus"
                           }
                             |> ContextMenuItem.init
@@ -569,8 +565,7 @@ topCenterPanel pluginStates vc gc model =
                 , Css.property "pointer-events" "none"
                 ]
             ]
-            [ FocusView.chips vc model
-            , GraphFilterView.statusRow vc model
+            [ GraphFilterView.statusRow vc (FocusView.chips vc model) model
             ]
         ]
 

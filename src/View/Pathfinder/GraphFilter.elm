@@ -282,12 +282,16 @@ link vc label onClick =
 -- STATUS ROW
 
 
-{-| The chips above the graph while a filter is on, so nobody forgets the graph
-is filtered. Nothing while no filter is on.
+{-| The one status row under the toolbar, so nobody forgets the graph is
+narrowed: focus (`focusItems`, first) and the filters that are on, with one
+"Clear all" for both. Nothing while neither is on.
 -}
-statusRow : View.Config -> Pathfinder.Model -> Html Msg
-statusRow vc model =
+statusRow : View.Config -> List (Html Msg) -> Pathfinder.Model -> Html Msg
+statusRow vc focusItems model =
     let
+        filtersOn =
+            GraphFilter.isActive f
+
         f =
             model.graphFilter
 
@@ -346,7 +350,7 @@ statusRow vc model =
         noText =
             { label = "", value = "" }
     in
-    if not (GraphFilter.isActive f) then
+    if not filtersOn && List.isEmpty focusItems then
         Html.text ""
 
     else
@@ -362,7 +366,21 @@ statusRow vc model =
                     ]
             )
             (GraphFilters.filterStatusRowInstances
-                |> Rs.s_summaryOfFilterStatusRow (Just (summaryChip vc f.showHiddenGrey hidden))
+                |> Rs.s_summaryOfFilterStatusRow
+                    -- the slot takes focus first, then the filter summary;
+                    -- `display: contents` lets them join the row's own gaps
+                    (Just
+                        (div [ css [ Css.property "display" "contents" ] ]
+                            (focusItems
+                                ++ [ if filtersOn then
+                                        summaryChip vc f.showHiddenGrey hidden
+
+                                     else
+                                        Html.text ""
+                                   ]
+                            )
+                        )
+                    )
                 |> Rs.s_tinyChip (chip tinyChip)
                 |> Rs.s_timeChip (chip timeChip)
                 |> Rs.s_assetsChip (chip assetsChip)
@@ -371,7 +389,7 @@ statusRow vc model =
             , tinyChip = noText
             , timeChip = noText
             , assetsChip = noText
-            , clearAll = { variant = link vc (Locale.string vc.locale "Clear all") (msg GraphFilterMsg.UserClickedReset) }
+            , clearAll = { variant = link vc (Locale.string vc.locale "Clear all") UserClickedClearAll }
             }
 
 
@@ -839,7 +857,7 @@ activityStrip vc f buckets =
 
         -- the left and right half of a slot or fold, each with the edge on
         -- its side: where a drag from or to there snaps
-        halves w left right =
+        halves p w left right =
             [ ( 0, left ), ( w / 2, right ) ]
                 |> List.map
                     (\( x, point ) ->
@@ -851,11 +869,65 @@ activityStrip vc f buckets =
                                 , Css.left (Css.px x)
                                 , Css.width (Css.px (w / 2))
                                 ]
-                            , stopPropagationOn "mousedown" (Json.Decode.succeed ( msg (GraphFilterMsg.UserPressedStrip barPeriods point), True ))
+                            , stopPropagationOn "mousedown"
+                                (pressGeometry (p.x + x)
+                                    |> Json.Decode.map (\g -> ( msg (GraphFilterMsg.UserPressedStrip barPeriods g point), True ))
+                                )
                             , stopPropagationOn "mouseenter" (Json.Decode.succeed ( msg (GraphFilterMsg.UserEnteredStrip point), True ))
                             ]
                             []
                     )
+
+        -- what each half slot or fold points at, by x in the drawing area,
+        -- for a drag that follows the pointer off the strip
+        zones =
+            layout.items
+                |> List.concatMap
+                    (\p ->
+                        [ ( p.x, p.x + p.w / 2, pointAt p (startOf p) )
+                        , ( p.x + p.w / 2, p.x + p.w, pointAt p (endOf p) )
+                        ]
+                    )
+
+        -- behind the bars, over the whole strip and its padding: a press
+        -- beside the bars (a short case leaves room left and right of
+        -- them) starts at the strip's nearer end, like a drag past an end
+        catcher =
+            div
+                [ testId "gs-filter-strip-catcher"
+                , css
+                    [ Css.position Css.absolute
+                    , Css.top Css.zero
+                    , Css.bottom Css.zero
+                    , Css.left (Css.px -4)
+                    , Css.right (Css.px -4)
+                    ]
+                , stopPropagationOn "mousedown"
+                    (pressGeometry -4
+                        |> Json.Decode.andThen
+                            (\g ->
+                                Json.Decode.field "clientX" Json.Decode.float
+                                    |> Json.Decode.andThen
+                                        (\x ->
+                                            case GraphFilter.stripPointAt g x of
+                                                Just point ->
+                                                    Json.Decode.succeed ( msg (GraphFilterMsg.UserPressedStrip barPeriods g point), True )
+
+                                                Nothing ->
+                                                    Json.Decode.fail "no strip"
+                                        )
+                            )
+                    )
+                ]
+                []
+
+        -- at a press on an element at `x` in the drawing area: where the
+        -- drawing area is on the page (pointer page x minus its x in the
+        -- element minus the element's x)
+        pressGeometry x =
+            Json.Decode.map2 (\client offset -> { left = client - offset - x, zones = zones })
+                (Json.Decode.field "clientX" Json.Decode.float)
+                (Json.Decode.field "offsetX" Json.Decode.float)
 
         layout =
             stripLayout buckets
@@ -1005,9 +1077,51 @@ activityStrip vc f buckets =
 
                         edge x =
                             box [ Css.property "background-color" Colors.blue500 ] (x - 1) 2
+
+                        -- an end line can be grabbed and dragged (Matthias,
+                        -- 2026-12-11): a 10 px handle over it; the other end
+                        -- stays. Not while dragging, so the halves below get
+                        -- the pointer.
+                        handle tid x otherEnd =
+                            if dragging then
+                                text ""
+
+                            else
+                                div
+                                    [ testId tid
+                                    , css
+                                        [ Css.position Css.absolute
+                                        , Css.top Css.zero
+                                        , Css.bottom Css.zero
+                                        , Css.left (Css.px (x - 5))
+                                        , Css.width (Css.px 10)
+                                        , Css.property "cursor" "col-resize"
+                                        ]
+                                    , HA.title (Locale.string vc.locale "Drag to move this end")
+                                    , stopPropagationOn "mousedown"
+                                        (pressGeometry (x - 5)
+                                            |> Json.Decode.map
+                                                (\g ->
+                                                    ( msg
+                                                        (GraphFilterMsg.UserGrabbedStripEdge barPeriods
+                                                            g
+                                                            { nearest = Nothing, edge = Time.millisToPosix otherEnd, slot = r }
+                                                        )
+                                                    , True
+                                                    )
+                                                )
+                                        )
+                                    ]
+                                    []
                     in
                     ( [ box [ Css.property "background-color" Colors.blue50 ] x0 (max 2 (x1 - x0)) ]
-                    , [ div [ testId "gs-filter-strip-range" ] [ edge x0, edge x1 ] ]
+                    , [ div [ testId "gs-filter-strip-range" ]
+                            [ edge x0
+                            , edge x1
+                            , handle "gs-filter-strip-start" x0 (Time.posixToMillis r.until + 1)
+                            , handle "gs-filter-strip-end" x1 (Time.posixToMillis r.from)
+                            ]
+                      ]
                     )
 
                 Nothing ->
@@ -1040,7 +1154,7 @@ activityStrip vc f buckets =
                             []
                          , tip False p [ gapLength vc days ]
                          ]
-                            ++ halves p.w (pointAt p (startOf p)) (pointAt p (endOf p))
+                            ++ halves p p.w (pointAt p (startOf p)) (pointAt p (endOf p))
                         )
 
                 BarItem b ->
@@ -1107,7 +1221,7 @@ activityStrip vc f buckets =
                                     Locale.interpolated vc.locale "{0} transfers" [ String.fromInt n ]
                             ]
                          ]
-                            ++ halves p.w (pointAt p (startOf p)) (pointAt p (endOf p))
+                            ++ halves p p.w (pointAt p (startOf p)) (pointAt p (endOf p))
                         )
 
         -- from the first slot to the end of the last, folds included
@@ -1219,7 +1333,7 @@ activityStrip vc f buckets =
                         , Css.property "cursor" "ew-resize"
                         ]
                     ]
-                    [ drawingArea [] (rangeFill ++ baseline extent ++ List.map view layout.items ++ rangeEdges) ]
+                    [ drawingArea [] (catcher :: rangeFill ++ baseline extent ++ List.map view layout.items ++ rangeEdges) ]
                 , if List.isEmpty gapDates then
                     text ""
 

@@ -1,8 +1,9 @@
-module View.Pathfinder.Focus exposing (chips, icon, iconWithColor)
+module View.Pathfinder.Focus exposing (chips)
 
-{-| Focus mode in the status row, on the same line as the filter chips: a
-chip like theirs saying what is in focus, the time option and Clear.
-Nothing while focus is off.
+{-| Focus mode in the status row under the toolbar, before the filter chips:
+a chip like theirs saying what is in focus, with the "in time order" switch
+inside it (transaction mode only). The row's
+"Clear all" leaves focus too. Nothing while focus is off.
 -}
 
 import Config.Pathfinder exposing (TracingMode(..))
@@ -15,77 +16,83 @@ import Model.Pathfinder.Focus exposing (Summary(..))
 import Model.Pathfinder.Id as Id exposing (Id)
 import Msg.Pathfinder exposing (Msg(..))
 import RecordSetter as Rs
-import Svg.Styled as Svg
-import Svg.Styled.Attributes as SA
 import Theme.Colors as Colors
-import Theme.Html.Buttons as Buttons
 import Theme.Html.GraphFilters as GraphFilters
-import Util.Checkbox as Checkbox
+import Theme.Html.SelectionControls exposing (SwitchSize(..))
 import Util.View exposing (onClickWithStop, testId, truncateLongIdentifier)
-import View.Button as Button
+import View.Controls as Controls
 import View.Locale as Locale
 
 
-chips : View.Config -> Pathfinder.Model -> Html Msg
+chips : View.Config -> Pathfinder.Model -> List (Html Msg)
 chips vc model =
     case ( model.focus, model.highlighting.focus ) of
         ( Just f, Just r ) ->
-            div
-                [ testId "gs-focus-status"
-                , css
-                    [ Css.displayFlex
-                    , Css.alignItems Css.center
-                    , Css.flexWrap Css.wrap
-                    , Css.property "gap" "8px"
-                    , Css.property "pointer-events" "all"
-                    , Css.fontSize (Css.px 12)
-                    ]
-                ]
-                [ GraphFilters.filterChipWithAttributes
-                    (GraphFilters.filterChipAttributes
-                        |> Rs.s_root [ testId "gs-focus-chip" ]
-                        |> Rs.s_remove
-                            [ css [ Css.cursor Css.pointer ]
-                            , HA.title (Locale.string vc.locale "Leave focus")
-                            , onClickWithStop UserClickedExitFocus
-                            ]
-                    )
-                    { root = { label = Locale.string vc.locale "Focus" ++ ":", value = summaryText vc r.summary } }
-                , if model.config.tracingMode == TransactionTracingMode then
-                    afterArrivalOption vc f.afterArrival
+            let
+                summary =
+                    span [] [ Html.text (summaryText vc r.summary) ]
 
-                  else
-                    Html.text ""
-                , Button.defaultConfig
-                    |> Rs.s_text (Locale.string vc.locale "Clear")
-                    |> Rs.s_onClick (Just UserClickedExitFocus)
-                    |> Rs.s_onClickWithStop True
-                    |> Rs.s_size Buttons.ButtonSizeSmall
-                    |> Button.linkButtonBlue vc
-                ]
+                -- the time-order option is part of the chip: it changes
+                -- what focus counts, it is not a filter of its own
+                value =
+                    if model.config.tracingMode == TransactionTracingMode then
+                        div
+                            [ css
+                                (GraphFilters.filterChipValue_details.styles
+                                    ++ [ Css.displayFlex
+                                       , Css.alignItems Css.center
+                                       , Css.property "gap" "6px"
+                                       ]
+                                )
+                            ]
+                            [ summary
+                            , span [ css [ Css.property "color" Colors.greyBlue500 ] ] [ Html.text "·" ]
+                            , timeOrderOption vc f.afterArrival
+                            ]
+
+                    else
+                        div [ css GraphFilters.filterChipValue_details.styles ] [ summary ]
+            in
+            [ GraphFilters.filterChipWithInstances
+                (GraphFilters.filterChipAttributes
+                    |> Rs.s_root [ testId "gs-focus-chip" ]
+                    |> Rs.s_remove
+                        [ css [ Css.cursor Css.pointer ]
+                        , HA.title (Locale.string vc.locale "Leave focus")
+                        , onClickWithStop UserClickedExitFocus
+                        ]
+                )
+                (GraphFilters.filterChipInstances |> Rs.s_value (Just value))
+                { root = { label = Locale.string vc.locale "Focus" ++ ":", value = "" } }
+            ]
 
         _ ->
-            Html.text ""
+            []
 
 
-afterArrivalOption : View.Config -> Bool -> Html Msg
-afterArrivalOption vc on =
-    div
+{-| A small switch and "in time order" inside the focus chip. The tooltip
+says exactly what it does (see `Model.Pathfinder.Focus`).
+-}
+timeOrderOption : View.Config -> Bool -> Html Msg
+timeOrderOption vc on =
+    span
         [ css
             [ Css.displayFlex
             , Css.alignItems Css.center
             , Css.property "gap" "4px"
-            , Css.property "color" Colors.greyBlue500
+            , Css.cursor Css.pointer
             ]
         , testId "gs-focus-after-arrival"
+        , HA.title (Locale.string vc.locale "focus-time-order-hint")
+        , onClickWithStop UserToggledFocusAfterArrival
         ]
-        [ Checkbox.checkbox
-            { state = Checkbox.stateFromBool on
-            , size = Checkbox.smallSize
-            , msg = Just UserToggledFocusAfterArrival
+        [ Controls.toggle
+            { size = SwitchSizeSmall
+            , selected = on
+            , disabled = False
+            , msg = UserToggledFocusAfterArrival
             }
-            []
-        , span [] [ Locale.text vc.locale "Only transfers after funds arrived" ]
+        , span [] [ Locale.text vc.locale "in time order" ]
         ]
 
 
@@ -105,33 +112,3 @@ summaryText vc summary =
 name : Id -> String
 name =
     Id.id >> truncateLongIdentifier
-
-
-{-| Hand-drawn until the design library has a focus icon (then generated
-from Figma): four corner brackets around a small circle, in the size and
-colour of the generated small icons (24 px, 12 px glyph).
--}
-icon : Html msg
-icon =
-    iconWithColor "var(--c-sidebarNeutral)"
-
-
-{-| The icon in another stroke colour (the toolbar draws its icons grey).
--}
-iconWithColor : String -> Html msg
-iconWithColor color =
-    div [ css [ Css.position Css.relative, Css.width (Css.px 24), Css.height (Css.px 24) ] ]
-        [ Svg.svg
-            [ SA.width "24", SA.height "24", SA.viewBox "0 0 24 24" ]
-            [ Svg.g
-                [ SA.transform "translate(6, 6)"
-                , SA.fill "none"
-                , SA.strokeWidth "0.95"
-                , SA.strokeLinecap "round"
-                , SA.css [ Css.property "stroke" color ]
-                ]
-                [ Svg.path [ SA.d "M0.5 3.5V0.5H3.5M8.5 0.5H11.5V3.5M11.5 8.5V11.5H8.5M3.5 11.5H0.5V8.5" ] []
-                , Svg.circle [ SA.cx "6", SA.cy "6", SA.r "2" ] []
-                ]
-            ]
-        ]

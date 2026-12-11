@@ -3,7 +3,7 @@ module Model.Pathfinder.GraphFilter exposing
     , init, isActive, activeCount, emptyResult
     , apply, inputs, txFiatValue, assetsOnGraph, countBelowLimit
     , dayBounds, fromDateString, toDateString, activity
-    , StripDrag, StripPoint, stripClickClears
+    , StripDrag, StripGeometry, StripPoint, stripClickClears, stripPointAt
     )
 
 {-| On-graph filters of the Pathfinder: hide transfers by value (fiat), time
@@ -117,12 +117,58 @@ type alias StripPoint =
 {-| A press on the strip: where it started, the bars of the strip (a range
 without any bar is not applied), and the range dragged so far, shown but not
 applied until release; `Nothing` while the press has not moved.
+
+`endGrab`: the press was on an end line of the picked range, so `anchor` is
+the other end and the drag moves only the grabbed one; a grab that never
+moves changes nothing (no click, no clearing).
+
 -}
 type alias StripDrag =
     { anchor : StripPoint
     , bars : List Period
     , range : Maybe Period
+    , endGrab : Bool
+    , geometry : StripGeometry
     }
+
+
+{-| Where the strip is on the page and what each part of it points at, taken
+at the press: while the button is down the drag follows the pointer anywhere
+on the page by its x alone (it used to stop once the pointer left the 32 px
+strip or the popover). `left`: the page x of the strip's drawing area;
+`zones`: from-x, to-x and the point of each half slot or fold, in order.
+-}
+type alias StripGeometry =
+    { left : Float
+    , zones : List ( Float, Float, StripPoint )
+    }
+
+
+{-| The point at page x `x`: the zone under it, or before the first or after
+the last zone the strip's first or last edge. `Nothing` without zones.
+-}
+stripPointAt : StripGeometry -> Float -> Maybe StripPoint
+stripPointAt geometry x =
+    let
+        local =
+            x - geometry.left
+
+        go zones =
+            case zones of
+                [ ( _, _, point ) ] ->
+                    Just point
+
+                ( _, until, point ) :: rest ->
+                    if local < until then
+                        Just point
+
+                    else
+                        go rest
+
+                [] ->
+                    Nothing
+    in
+    go geometry.zones
 
 
 {-| With a dragged period (or one typed as a range), a click on the strip

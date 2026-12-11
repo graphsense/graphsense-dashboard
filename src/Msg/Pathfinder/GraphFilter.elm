@@ -1,6 +1,6 @@
 module Msg.Pathfinder.GraphFilter exposing (Msg(..))
 
-import Model.Pathfinder.GraphFilter exposing (Period, StripPoint, TimeMode)
+import Model.Pathfinder.GraphFilter exposing (Period, StripGeometry, StripPoint, TimeMode)
 
 
 type Msg
@@ -23,7 +23,12 @@ type Msg
       -- the activity strip: a press (with the strip's bars), the pointer
       -- on a half slot or fold, leaving the strip (past one of its ends:
       -- that end), and the release, anywhere
-    | UserPressedStrip (List Period) StripPoint
+    | UserPressedStrip (List Period) StripGeometry StripPoint
+      -- a press on a blue end line of the picked range: the other end
+      -- stays where it is, this one follows the drag
+    | UserGrabbedStripEdge (List Period) StripGeometry StripPoint
+      -- the pointer moved while a strip drag is on (page x)
+    | UserMovedStripPointer Float
     | UserEnteredStrip StripPoint
     | UserLeftStrip (Maybe StripPoint)
     | UserReleasedStrip
