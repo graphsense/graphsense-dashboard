@@ -122,6 +122,35 @@ suite =
                         , App.model >> .graphFilter >> .hideTiny >> Expect.equal False
                         , App.html >> Query.findAll [ byTestId "gs-filter-status" ] >> Query.count (Expect.equal 0)
                         ]
+        , test "the time-order switch sits in the focus chip and has a tooltip" <|
+            \_ ->
+                withSelection
+                    |> clickToolbarFocus
+                    |> App.html
+                    |> Query.find [ byTestId "gs-focus-chip" ]
+                    |> Query.find [ byTestId "gs-focus-after-arrival" ]
+                    |> Query.has [ Selector.attribute (Html.Attributes.title "focus-time-order-hint") ]
+        , test "clicking the time-order switch turns time order on" <|
+            \_ ->
+                case
+                    withSelection
+                        |> clickToolbarFocus
+                        |> App.html
+                        |> Query.find [ byTestId "gs-focus-after-arrival" ]
+                        |> Event.simulate Event.click
+                        |> Event.toResult
+                of
+                    Ok m ->
+                        withSelection
+                            |> clickToolbarFocus
+                            |> App.step m
+                            |> App.model
+                            |> .focus
+                            |> Maybe.map .afterArrival
+                            |> Expect.equal (Just True)
+
+                    Err e ->
+                        Expect.fail e
         , test "the x on the focus chip leaves focus" <|
             \_ ->
                 withSelection

@@ -1,7 +1,8 @@
 module View.Pathfinder.Focus exposing (chips)
 
 {-| Focus mode in the status row under the toolbar, before the filter chips:
-a chip like theirs saying what is in focus, and the time option. The row's
+a chip like theirs saying what is in focus, with the "in time order" switch
+inside it (transaction mode only). The row's
 "Clear all" leaves focus too. Nothing while focus is off.
 -}
 
@@ -17,8 +18,9 @@ import Msg.Pathfinder exposing (Msg(..))
 import RecordSetter as Rs
 import Theme.Colors as Colors
 import Theme.Html.GraphFilters as GraphFilters
-import Util.Checkbox as Checkbox
+import Theme.Html.SelectionControls exposing (SwitchSize(..))
 import Util.View exposing (onClickWithStop, testId, truncateLongIdentifier)
+import View.Controls as Controls
 import View.Locale as Locale
 
 
@@ -26,7 +28,32 @@ chips : View.Config -> Pathfinder.Model -> List (Html Msg)
 chips vc model =
     case ( model.focus, model.highlighting.focus ) of
         ( Just f, Just r ) ->
-            [ GraphFilters.filterChipWithAttributes
+            let
+                summary =
+                    span [] [ Html.text (summaryText vc r.summary) ]
+
+                -- the time-order option is part of the chip: it changes
+                -- what focus counts, it is not a filter of its own
+                value =
+                    if model.config.tracingMode == TransactionTracingMode then
+                        div
+                            [ css
+                                (GraphFilters.filterChipValue_details.styles
+                                    ++ [ Css.displayFlex
+                                       , Css.alignItems Css.center
+                                       , Css.property "gap" "6px"
+                                       ]
+                                )
+                            ]
+                            [ summary
+                            , span [ css [ Css.property "color" Colors.greyBlue500 ] ] [ Html.text "·" ]
+                            , timeOrderOption vc f.afterArrival
+                            ]
+
+                    else
+                        div [ css GraphFilters.filterChipValue_details.styles ] [ summary ]
+            in
+            [ GraphFilters.filterChipWithInstances
                 (GraphFilters.filterChipAttributes
                     |> Rs.s_root [ testId "gs-focus-chip" ]
                     |> Rs.s_remove
@@ -35,36 +62,37 @@ chips vc model =
                         , onClickWithStop UserClickedExitFocus
                         ]
                 )
-                { root = { label = Locale.string vc.locale "Focus" ++ ":", value = summaryText vc r.summary } }
-            , if model.config.tracingMode == TransactionTracingMode then
-                afterArrivalOption vc f.afterArrival
-
-              else
-                Html.text ""
+                (GraphFilters.filterChipInstances |> Rs.s_value (Just value))
+                { root = { label = Locale.string vc.locale "Focus" ++ ":", value = "" } }
             ]
 
         _ ->
             []
 
 
-afterArrivalOption : View.Config -> Bool -> Html Msg
-afterArrivalOption vc on =
-    div
+{-| A small switch and "in time order" inside the focus chip. The tooltip
+says exactly what it does (see `Model.Pathfinder.Focus`).
+-}
+timeOrderOption : View.Config -> Bool -> Html Msg
+timeOrderOption vc on =
+    span
         [ css
             [ Css.displayFlex
             , Css.alignItems Css.center
             , Css.property "gap" "4px"
-            , Css.property "color" Colors.greyBlue500
+            , Css.cursor Css.pointer
             ]
         , testId "gs-focus-after-arrival"
+        , HA.title (Locale.string vc.locale "focus-time-order-hint")
+        , onClickWithStop UserToggledFocusAfterArrival
         ]
-        [ Checkbox.checkbox
-            { state = Checkbox.stateFromBool on
-            , size = Checkbox.smallSize
-            , msg = Just UserToggledFocusAfterArrival
+        [ Controls.toggle
+            { size = SwitchSizeSmall
+            , selected = on
+            , disabled = False
+            , msg = UserToggledFocusAfterArrival
             }
-            []
-        , span [] [ Locale.text vc.locale "Only transfers after funds arrived" ]
+        , span [] [ Locale.text vc.locale "in time order" ]
         ]
 
 
