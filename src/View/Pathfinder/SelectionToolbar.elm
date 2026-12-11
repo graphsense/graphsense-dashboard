@@ -4,8 +4,9 @@ module View.Pathfinder.SelectionToolbar exposing (view)
 actions for several nodes are visible without knowing the right-click menu
 (a "quick actions" bar above the selection; light, not dark).
 
-Draft: the actions that exist for a multi-selection today. The statistics
-stay in the side panel (`View.Pathfinder.SelectionStats`).
+The actions that exist for a multi-selection: clear, align, annotate, open
+in a new tab and remove from the graph. The statistics stay in the side panel
+(`View.Pathfinder.SelectionStats`).
 
 -}
 

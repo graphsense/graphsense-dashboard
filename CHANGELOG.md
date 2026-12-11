@@ -6,21 +6,35 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Added
-- Filters on the Pathfinder graph, from the new filter icon in the toolbar: hide tiny transfers (default under 10 in the chosen fiat currency, the limit can be changed) pick the assets to show, and limit the graph to one day or a date range, typed or picked on a strip that shows the money moved per day (click a bar for its day, drag for a period; in UTC or local time as the dates are shown). Filtered transfers are hidden with the addresses only they reach; starting points and annotated addresses stay on the graph, and a selected address or transaction the filters hide leaves the selection. Both legs of a swap stay when either asset is shown. "Grey out instead of hiding" brings the hidden part back, dimmed. While a filter is on, a row above the graph names each filter and how many edges it hides, and the icon shows how many filters are on. Filters are not saved in `.gs` files and are not part of undo; the tiny-transfer limit is kept as a preference. Transactions added while a filter hides them, e.g. by an expand, get a short notice On UTXO networks a transaction is compared by its largest output shown on the graph, or, with none shown, by the sum of its inputs shown. The limit field steps by 10. Long stretches without transfers are left out of the strip (marked between the bars) so the busy days keep their width. "Grey out instead of hiding" draws them grey, not dashed
+- Filters on the Pathfinder graph, from the filter icon in the toolbar:
+  - Hide tiny transfers: under 10 in the chosen fiat currency by default; the limit can be changed (steps of 10) and is kept as a preference. On UTXO networks a transaction counts with its largest output shown on the graph, or, with none shown, with the sum of its inputs shown
+  - Assets: one chip per asset on the graph; both legs of a swap stay when either asset is shown
+  - Time: any time, one day or a date range, typed or picked on an activity strip that shows the transfers per day (in UTC or local time, as the dates are shown). A click on a bar picks its day, a drag picks a period, and the start and end lines of a picked period can be dragged on their own. A drag keeps following the pointer when it leaves the strip and can start beside the bars. Long stretches without transfers are folded so busy days keep their width
+  - Filtered transfers are hidden together with the addresses only they reach; starting points stay on the graph, greyed out, and a selected node the filters hide leaves the selection. "Grey out instead of hiding" shows the hidden part dimmed instead
+  - A row below the toolbar names each active filter (with an × to remove it) and how many edges are hidden; the filter icon shows how many filters are on. Transactions that arrive hidden, e.g. from an expand, get a short notice
+  - Filters are not saved in `.gs` files and are not part of undo
+- Focus mode: F, "Focus" in the context menu or the Focus button next to Annotate greys out everything that is not up- or downstream of the selection (one node), not on a path between them (two nodes), or not up- or downstream of any of them (more nodes). The status row names what is in focus; its "in time order" switch keeps only transfers that could have carried the money in time order (transaction mode). F or the button again, Esc or the chip's × leave focus
+- Overview map, bottom right: appears when part of the graph is off screen, shows the whole graph as the filters leave it with the visible part framed; click or drag on it to move there. The – hides it, "Show overview" brings it back
+- Multi-selection: the side panel shows what is selected (addresses, transactions, clusters), the value that moved on the graph into, out of and within the selection, and the selected addresses' totals, balance and active period, with lists of the selected items. A small toolbar above the selection offers clear, align, annotate, open in new tab and remove from graph
+- Shift+click adds to and removes from the selection, like Ctrl/Cmd+click
 - While typing in the Pathfinder's main search bar, addresses and transactions already on the graph that match are highlighted and the rest greyed out; a query that matches nothing on the graph greys out nothing
-- Overview map of the Pathfinder graph, bottom right: it appears when part of the graph is off screen and shows the whole graph as the filters leave it, with the visible part framed. Click or drag on it to move there; the – hides it, "Show overview" brings it back
+- Bridges: when the API names the transfers that carry the funds between the user and a bridge leg (`from_route` / `to_route`), Pathfinder draws them as transfer edges from the user's address to the bridge, left to right
+- Transaction filters in the side panel (address transactions, links between addresses, transaction flows) pick assets with the same chips as the graph filter and can show several assets at once
 
 ### Changed
-- A selected address or transaction on the Pathfinder graph gets a light blue halo with a thin blue rim instead of the brown ring, and the marker above a selected node is gone. The current search match gets a fainter halo with a dashed rim. With a cluster ring around the address as well, a small gap keeps the two apart
+- A selected address or transaction gets a light blue halo with a thin blue rim instead of the brown ring, and the marker above a selected node is gone. With a cluster ring around the address as well, a small gap keeps the two apart
+- Focus and the graph filters share one status row with one "Clear all"
 - The on-graph search (Ctrl/Cmd+F) no longer greys out the whole graph when nothing matches; its box already says so
 - Expanding an address onto a CoinJoin (mixing) transaction stops at the CoinJoin: it no longer places the CoinJoin's biggest input or output as if the funds came from or went there, and an info box explains why. An address can still be picked from the transaction's inputs/outputs table
-- The expand handles are disabled not only on exchanges but on every address whose own tags mark it as a service that pools funds (DEX, bridge, mixer, market, gambling, payment processor, wallet service, ATM, lending, custody), so an expand no longer adds an unrelated customer's transaction as if it continued the trace. A service concept counts when it is the address's top concept or carries at least 30% of the tag weight, so a single weak mention does not disable tracing
+- The expand handles are disabled on every address whose own tags mark it as a service that pools funds (exchange, DEX, bridge, mixer, market, gambling, payment processor, wallet service, ATM, lending, custody), not only on exchanges. A service concept counts when it is the address's top concept or carries at least 30% of the tag weight, so a single weak mention does not disable tracing
+- Expanding a service address explains in plain words why it cannot be expanded and how to follow single transactions from the side panel ("Cannot expand a service")
 
 ### Fixed
 - Closing the details panel of a selection, or clearing a multi-selection, now also takes the selection marks off the nodes; they stayed drawn as selected and the selection was stuck
+- Select all (Ctrl/Cmd+A) leaves out the nodes the filters hide
 - The search placeholder in English read "Address, transaction, Actor"; actor is lower case now, like the other kinds
 - The harmless browser warning "ResizeObserver loop completed with undelivered notifications" no longer shows up as an "An unexpected error occurred" toast (seen e.g. right after the first login)
-- After an address was dragged, the first transaction (or address) added next to it sometimes landed one row higher instead of straight beside it. A floating point rounding error made the address look like a node further away on the same row
+- After an address was dragged, the first transaction (or address) added next to it sometimes landed one row higher instead of straight beside it
 
 ## [26.11.0] - 2026-11-25
 

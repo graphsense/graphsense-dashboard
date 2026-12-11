@@ -11,8 +11,8 @@ a list that opens below them.
   - Transactions: total value and period of the selected transactions, and
     their list.
 
-Each list item can be taken out of the selection, as a Ctrl+click on its node
-would. The rows are the generated "Selection stats row"; the blocks, headings
+The lists only show the selection; a Ctrl/Cmd or Shift+click on a node takes
+it out. The rows are the generated "Selection stats row"; the blocks, headings
 and lists are drawn here until the Figma panel has this layout.
 
 -}
