@@ -117,12 +117,32 @@ update zone msg model =
                     )
                 |> Maybe.withDefault model
 
-        UserPressedStrip bars point ->
+        UserPressedStrip bars geometry point ->
             { model
                 | stripHover = Nothing
                 , stripHoverSlot = Nothing
-                , stripDrag = Just { anchor = point, bars = bars, range = Nothing }
+                , stripDrag = Just { anchor = point, bars = bars, range = Nothing, endGrab = False, geometry = geometry }
             }
+
+        UserGrabbedStripEdge bars geometry otherEnd ->
+            { model
+                | stripHover = Nothing
+                , stripHoverSlot = Nothing
+                , stripDrag = Just { anchor = otherEnd, bars = bars, range = Nothing, endGrab = True, geometry = geometry }
+            }
+
+        UserMovedStripPointer x ->
+            case model.stripDrag of
+                Just drag ->
+                    case GraphFilter.stripPointAt drag.geometry x of
+                        Just point ->
+                            { model | stripDrag = Just (dragTo point drag) }
+
+                        Nothing ->
+                            model
+
+                Nothing ->
+                    model
 
         UserEnteredStrip point ->
             case model.stripDrag of
@@ -182,7 +202,7 @@ started from, the slot under the pointer. Not applied until release.
 -}
 dragTo : StripPoint -> GraphFilter.StripDrag -> GraphFilter.StripDrag
 dragTo point drag =
-    if point == drag.anchor && drag.range == Nothing then
+    if not drag.endGrab && point == drag.anchor && drag.range == Nothing then
         drag
 
     else
@@ -208,8 +228,9 @@ dragTo point drag =
 
 
 {-| The button comes up. A press that never moved is a click: it clears a
-dragged period, else picks the nearest bar. A drag applies exactly the range
-it showed, unless it holds no bar; then nothing changes.
+dragged period, else picks the nearest bar; a grabbed end line that never
+moved changes nothing. A drag applies exactly the range it showed, unless it
+holds no bar; then nothing changes.
 -}
 release : Time.Zone -> Model -> Model
 release zone model =
@@ -221,7 +242,10 @@ release zone model =
             in
             case drag.range of
                 Nothing ->
-                    if GraphFilter.stripClickClears model then
+                    if drag.endGrab then
+                        done
+
+                    else if GraphFilter.stripClickClears model then
                         { done | timeMode = AnyTime, period = Nothing }
 
                     else

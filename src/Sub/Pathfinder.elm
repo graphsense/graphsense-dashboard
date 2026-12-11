@@ -223,7 +223,15 @@ subscriptions model =
       else
         -- a drag on the activity strip ends wherever the button comes up;
         -- a release on a bar stops there and never gets here
-        Browser.Events.onMouseUp (Decode.succeed (GraphFilterMsg GraphFilterMsg.UserReleasedStrip))
+        Sub.batch
+            [ Browser.Events.onMouseUp (Decode.succeed (GraphFilterMsg GraphFilterMsg.UserReleasedStrip))
+
+            -- the drag follows the pointer anywhere on the page, by x
+            , Browser.Events.onMouseMove
+                (Decode.field "clientX" Decode.float
+                    |> Decode.map (GraphFilterMsg.UserMovedStripPointer >> GraphFilterMsg)
+                )
+            ]
     , Transform.subscriptions AnimationFrameDeltaForTransform model.transform
 
     -- All shortcuts are handled here; for those with a browser default (Ctrl+F,

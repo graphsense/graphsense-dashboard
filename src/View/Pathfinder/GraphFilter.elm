@@ -857,7 +857,7 @@ activityStrip vc f buckets =
 
         -- the left and right half of a slot or fold, each with the edge on
         -- its side: where a drag from or to there snaps
-        halves w left right =
+        halves p w left right =
             [ ( 0, left ), ( w / 2, right ) ]
                 |> List.map
                     (\( x, point ) ->
@@ -869,11 +869,33 @@ activityStrip vc f buckets =
                                 , Css.left (Css.px x)
                                 , Css.width (Css.px (w / 2))
                                 ]
-                            , stopPropagationOn "mousedown" (Json.Decode.succeed ( msg (GraphFilterMsg.UserPressedStrip barPeriods point), True ))
+                            , stopPropagationOn "mousedown"
+                                (pressGeometry (p.x + x)
+                                    |> Json.Decode.map (\g -> ( msg (GraphFilterMsg.UserPressedStrip barPeriods g point), True ))
+                                )
                             , stopPropagationOn "mouseenter" (Json.Decode.succeed ( msg (GraphFilterMsg.UserEnteredStrip point), True ))
                             ]
                             []
                     )
+
+        -- what each half slot or fold points at, by x in the drawing area,
+        -- for a drag that follows the pointer off the strip
+        zones =
+            layout.items
+                |> List.concatMap
+                    (\p ->
+                        [ ( p.x, p.x + p.w / 2, pointAt p (startOf p) )
+                        , ( p.x + p.w / 2, p.x + p.w, pointAt p (endOf p) )
+                        ]
+                    )
+
+        -- at a press on an element at `x` in the drawing area: where the
+        -- drawing area is on the page (pointer page x minus its x in the
+        -- element minus the element's x)
+        pressGeometry x =
+            Json.Decode.map2 (\client offset -> { left = client - offset - x, zones = zones })
+                (Json.Decode.field "clientX" Json.Decode.float)
+                (Json.Decode.field "offsetX" Json.Decode.float)
 
         layout =
             stripLayout buckets
@@ -1023,9 +1045,51 @@ activityStrip vc f buckets =
 
                         edge x =
                             box [ Css.property "background-color" Colors.blue500 ] (x - 1) 2
+
+                        -- an end line can be grabbed and dragged (Matthias,
+                        -- 2026-12-11): a 10 px handle over it; the other end
+                        -- stays. Not while dragging, so the halves below get
+                        -- the pointer.
+                        handle tid x otherEnd =
+                            if dragging then
+                                text ""
+
+                            else
+                                div
+                                    [ testId tid
+                                    , css
+                                        [ Css.position Css.absolute
+                                        , Css.top Css.zero
+                                        , Css.bottom Css.zero
+                                        , Css.left (Css.px (x - 5))
+                                        , Css.width (Css.px 10)
+                                        , Css.property "cursor" "col-resize"
+                                        ]
+                                    , HA.title (Locale.string vc.locale "Drag to move this end")
+                                    , stopPropagationOn "mousedown"
+                                        (pressGeometry (x - 5)
+                                            |> Json.Decode.map
+                                                (\g ->
+                                                    ( msg
+                                                        (GraphFilterMsg.UserGrabbedStripEdge barPeriods
+                                                            g
+                                                            { nearest = Nothing, edge = Time.millisToPosix otherEnd, slot = r }
+                                                        )
+                                                    , True
+                                                    )
+                                                )
+                                        )
+                                    ]
+                                    []
                     in
                     ( [ box [ Css.property "background-color" Colors.blue50 ] x0 (max 2 (x1 - x0)) ]
-                    , [ div [ testId "gs-filter-strip-range" ] [ edge x0, edge x1 ] ]
+                    , [ div [ testId "gs-filter-strip-range" ]
+                            [ edge x0
+                            , edge x1
+                            , handle "gs-filter-strip-start" x0 (Time.posixToMillis r.until + 1)
+                            , handle "gs-filter-strip-end" x1 (Time.posixToMillis r.from)
+                            ]
+                      ]
                     )
 
                 Nothing ->
@@ -1058,7 +1122,7 @@ activityStrip vc f buckets =
                             []
                          , tip False p [ gapLength vc days ]
                          ]
-                            ++ halves p.w (pointAt p (startOf p)) (pointAt p (endOf p))
+                            ++ halves p p.w (pointAt p (startOf p)) (pointAt p (endOf p))
                         )
 
                 BarItem b ->
@@ -1125,7 +1189,7 @@ activityStrip vc f buckets =
                                     Locale.interpolated vc.locale "{0} transfers" [ String.fromInt n ]
                             ]
                          ]
-                            ++ halves p.w (pointAt p (startOf p)) (pointAt p (endOf p))
+                            ++ halves p p.w (pointAt p (startOf p)) (pointAt p (endOf p))
                         )
 
         -- from the first slot to the end of the last, folds included

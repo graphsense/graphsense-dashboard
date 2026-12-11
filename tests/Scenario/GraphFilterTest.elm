@@ -669,7 +669,7 @@ suite =
                 , test "no tooltips while a period is dragged" <|
                     \_ ->
                         graph
-                            |> filter (GraphFilterMsg.UserPressedStrip [] (dayPoint 10))
+                            |> filter (GraphFilterMsg.UserPressedStrip [] { left = 0, zones = [] } (dayPoint 10))
                             |> popover
                             |> tipTexts
                             |> Query.count (Expect.equal 0)
@@ -721,7 +721,7 @@ suite =
                         Expect.all
                             [ popover >> Query.findAll [ byTestId "gs-filter-strip-range" ] >> Query.count (Expect.equal 0)
                             , filter (GraphFilterMsg.UserChangedDay "1970-01-11") >> popover >> Query.findAll [ byTestId "gs-filter-strip-range" ] >> Query.count (Expect.equal 1)
-                            , filter (GraphFilterMsg.UserPressedStrip [] (dayPoint 10))
+                            , filter (GraphFilterMsg.UserPressedStrip [] { left = 0, zones = [] } (dayPoint 10))
                                 >> filter (GraphFilterMsg.UserEnteredStrip (dayPoint 12))
                                 >> popover
                                 >> Query.findAll [ byTestId "gs-filter-strip-range" ]
