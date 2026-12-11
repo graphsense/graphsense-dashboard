@@ -89,6 +89,7 @@ type Msg
     | UserClickedFocus
     | UserClickedToolbarFocus
     | UserClickedExitFocus
+    | UserClickedClearAll
     | UserToggledFocusAfterArrival
     | UserPressedHotkey String
     | UserPressedArrowKey Direction

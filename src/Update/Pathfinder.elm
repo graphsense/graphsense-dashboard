@@ -1444,6 +1444,15 @@ updateByMsg uc msg model =
         UserClickedExitFocus ->
             n { model | focus = Nothing }
 
+        UserClickedClearAll ->
+            -- the one "Clear all" of the status row: leaves focus and
+            -- resets the filters
+            n
+                { model
+                    | focus = Nothing
+                    , graphFilter = GraphFilterUpdate.update uc.locale.zone GraphFilterMsg.UserClickedReset model.graphFilter
+                }
+
         UserToggledFocusAfterArrival ->
             n { model | focus = model.focus |> Maybe.map (\f -> { f | afterArrival = not f.afterArrival }) }
 

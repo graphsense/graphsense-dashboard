@@ -109,6 +109,9 @@ shallPushHistory msg _ =
         UserClickedExitFocus ->
             False
 
+        UserClickedClearAll ->
+            False
+
         UserToggledFocusAfterArrival ->
             False
 

@@ -565,8 +565,7 @@ topCenterPanel pluginStates vc gc model =
                 , Css.property "pointer-events" "none"
                 ]
             ]
-            [ FocusView.chips vc model
-            , GraphFilterView.statusRow vc model
+            [ GraphFilterView.statusRow vc (FocusView.chips vc model) model
             ]
         ]
 

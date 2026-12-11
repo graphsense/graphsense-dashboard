@@ -1,14 +1,16 @@
 module Scenario.FocusTest exposing (suite)
 
 {-| Focus mode from the toolbar: the Focus button next to Annotate starts it
-on the selection and ends it again, like F. The chip names what is in focus
-and Clear leaves it.
+on the selection and ends it again, like F. The chip names what is in focus,
+in the one status row with the filter chips; its "Clear all" leaves focus and
+resets the filters.
 -}
 
 import Expect
 import Html.Attributes
 import Model.Pathfinder.Selection exposing (Selection(..))
 import Msg.Pathfinder exposing (Msg(..))
+import Msg.Pathfinder.GraphFilter as GraphFilterMsg
 import RecordSetter exposing (s_network, s_selection)
 import Support.App as App exposing (App)
 import Support.GraphFilterFixture exposing (addr, chain)
@@ -97,7 +99,30 @@ suite =
                     |> App.html
                     |> Query.findAll [ byTestId "gs-focus-chip" ]
                     |> Query.count (Expect.equal 1)
-        , test "Clear on the chip line leaves focus" <|
+        , test "focus and filters share one status row" <|
+            \_ ->
+                withSelection
+                    |> clickToolbarFocus
+                    |> App.step (GraphFilterMsg GraphFilterMsg.UserToggledHideTiny)
+                    |> App.html
+                    |> Query.findAll [ byTestId "gs-filter-status" ]
+                    |> Expect.all
+                        [ Query.count (Expect.equal 1)
+                        , Query.first >> Query.has [ byTestId "gs-focus-chip" ]
+                        , Query.first >> Query.has [ byTestId "gs-filter-chip" ]
+                        ]
+        , test "Clear all leaves focus and resets the filters" <|
+            \_ ->
+                withSelection
+                    |> clickToolbarFocus
+                    |> App.step (GraphFilterMsg GraphFilterMsg.UserToggledHideTiny)
+                    |> App.step UserClickedClearAll
+                    |> Expect.all
+                        [ focusOn >> Expect.equal False
+                        , App.model >> .graphFilter >> .hideTiny >> Expect.equal False
+                        , App.html >> Query.findAll [ byTestId "gs-filter-status" ] >> Query.count (Expect.equal 0)
+                        ]
+        , test "the x on the focus chip leaves focus" <|
             \_ ->
                 withSelection
                     |> clickToolbarFocus

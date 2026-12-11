@@ -282,12 +282,16 @@ link vc label onClick =
 -- STATUS ROW
 
 
-{-| The chips above the graph while a filter is on, so nobody forgets the graph
-is filtered. Nothing while no filter is on.
+{-| The one status row under the toolbar, so nobody forgets the graph is
+narrowed: focus (`focusItems`, first) and the filters that are on, with one
+"Clear all" for both. Nothing while neither is on.
 -}
-statusRow : View.Config -> Pathfinder.Model -> Html Msg
-statusRow vc model =
+statusRow : View.Config -> List (Html Msg) -> Pathfinder.Model -> Html Msg
+statusRow vc focusItems model =
     let
+        filtersOn =
+            GraphFilter.isActive f
+
         f =
             model.graphFilter
 
@@ -346,7 +350,7 @@ statusRow vc model =
         noText =
             { label = "", value = "" }
     in
-    if not (GraphFilter.isActive f) then
+    if not filtersOn && List.isEmpty focusItems then
         Html.text ""
 
     else
@@ -362,7 +366,21 @@ statusRow vc model =
                     ]
             )
             (GraphFilters.filterStatusRowInstances
-                |> Rs.s_summaryOfFilterStatusRow (Just (summaryChip vc f.showHiddenGrey hidden))
+                |> Rs.s_summaryOfFilterStatusRow
+                    -- the slot takes focus first, then the filter summary;
+                    -- `display: contents` lets them join the row's own gaps
+                    (Just
+                        (div [ css [ Css.property "display" "contents" ] ]
+                            (focusItems
+                                ++ [ if filtersOn then
+                                        summaryChip vc f.showHiddenGrey hidden
+
+                                     else
+                                        Html.text ""
+                                   ]
+                            )
+                        )
+                    )
                 |> Rs.s_tinyChip (chip tinyChip)
                 |> Rs.s_timeChip (chip timeChip)
                 |> Rs.s_assetsChip (chip assetsChip)
@@ -371,7 +389,7 @@ statusRow vc model =
             , tinyChip = noText
             , timeChip = noText
             , assetsChip = noText
-            , clearAll = { variant = link vc (Locale.string vc.locale "Clear all") (msg GraphFilterMsg.UserClickedReset) }
+            , clearAll = { variant = link vc (Locale.string vc.locale "Clear all") UserClickedClearAll }
             }
 
 
