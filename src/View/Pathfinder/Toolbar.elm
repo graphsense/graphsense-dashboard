@@ -14,7 +14,6 @@ import Util.Pathfinder.Shortcuts as Shortcuts
 import Util.View exposing (onClickWithStop, testId)
 import Util.View.Loadingspinner as Loadingspinner
 import View.Locale as Locale
-import View.Pathfinder.Focus as FocusView
 import View.Pathfinder.GraphFilter as GraphFilterView
 
 
@@ -121,7 +120,7 @@ view vc config =
          SettingsComponents.toolbarInstances
             |> Rs.s_iconsAnnotate
                 -- Focus sits right of Annotate, hand-placed until the
-                -- toolbar in Figma has a slot and an icon for it
+                -- toolbar in Figma has a slot for it
                 (Just
                     (div [ css [ Css.displayFlex, Css.alignItems Css.center, Css.property "gap" "2px" ] ]
                         [ Icons.iconsAnnotateWithAttributes
@@ -137,7 +136,13 @@ view vc config =
                             (css (highlightBackgroundWhen config.focusActive)
                                 :: iconsAttrWithHint "gs-toolbar-focus" "Focus" (Just Shortcuts.focus) config.focusDisabled UserClickedToolbarFocus
                             )
-                            [ FocusView.iconWithColor Theme.Colors.greyBlue500 ]
+                            [ Icons.iconsFocusWithAttributes
+                                (Icons.iconsFocusAttributes
+                                    |> Rs.s_corners [ css [ Css.property "fill" Theme.Colors.greyBlue500 |> Css.important ] ]
+                                    |> Rs.s_center [ css [ Css.property "fill" Theme.Colors.greyBlue500 |> Css.important ] ]
+                                )
+                                {}
+                            ]
                         ]
                     )
                 )
