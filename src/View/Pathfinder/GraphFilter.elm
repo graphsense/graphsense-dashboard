@@ -889,6 +889,38 @@ activityStrip vc f buckets =
                         ]
                     )
 
+        -- behind the bars, over the whole strip and its padding: a press
+        -- beside the bars (a short case leaves room left and right of
+        -- them) starts at the strip's nearer end, like a drag past an end
+        catcher =
+            div
+                [ testId "gs-filter-strip-catcher"
+                , css
+                    [ Css.position Css.absolute
+                    , Css.top Css.zero
+                    , Css.bottom Css.zero
+                    , Css.left (Css.px -4)
+                    , Css.right (Css.px -4)
+                    ]
+                , stopPropagationOn "mousedown"
+                    (pressGeometry -4
+                        |> Json.Decode.andThen
+                            (\g ->
+                                Json.Decode.field "clientX" Json.Decode.float
+                                    |> Json.Decode.andThen
+                                        (\x ->
+                                            case GraphFilter.stripPointAt g x of
+                                                Just point ->
+                                                    Json.Decode.succeed ( msg (GraphFilterMsg.UserPressedStrip barPeriods g point), True )
+
+                                                Nothing ->
+                                                    Json.Decode.fail "no strip"
+                                        )
+                            )
+                    )
+                ]
+                []
+
         -- at a press on an element at `x` in the drawing area: where the
         -- drawing area is on the page (pointer page x minus its x in the
         -- element minus the element's x)
@@ -1301,7 +1333,7 @@ activityStrip vc f buckets =
                         , Css.property "cursor" "ew-resize"
                         ]
                     ]
-                    [ drawingArea [] (rangeFill ++ baseline extent ++ List.map view layout.items ++ rangeEdges) ]
+                    [ drawingArea [] (catcher :: rangeFill ++ baseline extent ++ List.map view layout.items ++ rangeEdges) ]
                 , if List.isEmpty gapDates then
                     text ""
 
