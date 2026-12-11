@@ -275,7 +275,7 @@ contextMenuView pluginStates vc model ( coords, menu ) =
                             |> ContextMenuItem.view vc
                         , { msg = UserClickedFocus
                           , icon = HIcons.iconsFocusS {}
-                          , text = Locale.string vc.locale "Focus"
+                          , text = focusMenuText vc model "Focus on address"
                           }
                             |> ContextMenuItem.init
                             |> ContextMenuItem.view vc
@@ -374,7 +374,7 @@ contextMenuView pluginStates vc model ( coords, menu ) =
                             |> ContextMenuItem.view vc
                         , { msg = UserClickedFocus
                           , icon = HIcons.iconsFocusS {}
-                          , text = Locale.string vc.locale "Focus"
+                          , text = focusMenuText vc model "Focus on transaction"
                           }
                             |> ContextMenuItem.init
                             |> ContextMenuItem.view vc
@@ -1134,3 +1134,16 @@ drawDragSelector _ m =
 
         _ ->
             none
+
+
+{-| The context menu's focus entry names what focus starts on: the
+right-clicked address or transaction, or the whole multi-selection.
+-}
+focusMenuText : View.Config -> Pathfinder.Model -> String -> String
+focusMenuText vc model single =
+    case model.selection of
+        Pathfinder.MultiSelect _ ->
+            Locale.string vc.locale "Focus on selection"
+
+        _ ->
+            Locale.string vc.locale single

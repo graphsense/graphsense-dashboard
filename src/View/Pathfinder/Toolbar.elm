@@ -79,8 +79,6 @@ view vc config =
     in
     SettingsComponents.toolbarWithInstances
         (SettingsComponents.toolbarAttributes
-            |> Rs.s_iconsDelete
-                (iconsAttrWithHint "gs-toolbar-delete" "Delete" (Just Shortcuts.deleteSelection) config.deleteDisabled UserClickedToolbarDeleteIcon)
             |> Rs.s_iconsNewFile
                 (iconsAttr "gs-toolbar-new" "Restart" config.newDisabled UserClickedRestart)
             |> Rs.s_iconsSelectionTool
@@ -118,20 +116,40 @@ view vc config =
                         ]
          in
          SettingsComponents.toolbarInstances
+            -- Figma draws Delete before Annotate; the design (review
+            -- 2026-12-11) has Annotate first, so the two slots swap their
+            -- content until the toolbar in Figma is reordered
+            |> Rs.s_iconsDelete
+                (Just
+                    (Icons.iconsAnnotateWithAttributes
+                        (Icons.iconsAnnotateAttributes
+                            |> Rs.s_root
+                                (id (toolbarHovercardTypeToId Annotation)
+                                    :: iconsAttr "gs-toolbar-annotate" "Annotate" config.annotateDisabled UserToggleAnnotationSettings
+                                )
+                            |> Rs.s_highlight [ css [ Css.property "fill" Theme.Colors.greyBlue500 |> Css.important ] ]
+                        )
+                        {}
+                    )
+                )
             |> Rs.s_iconsAnnotate
-                -- Focus sits right of Annotate, hand-placed until the
-                -- toolbar in Figma has a slot for it
+                (Just
+                    (Icons.iconsDeleteWithAttributes
+                        (Icons.iconsDeleteAttributes
+                            |> Rs.s_root
+                                (iconsAttrWithHint "gs-toolbar-delete" "Delete" (Just Shortcuts.deleteSelection) config.deleteDisabled UserClickedToolbarDeleteIcon)
+                            |> Rs.s_trash [ css [ Css.property "fill" Theme.Colors.greyBlue500 |> Css.important ] ]
+                        )
+                        {}
+                    )
+                )
+            -- Focus sits right of the filter button (design review
+            -- 2026-12-11), hand-placed until the toolbar in Figma has a
+            -- slot for it
+            |> Rs.s_graphFilter
                 (Just
                     (div [ css [ Css.displayFlex, Css.alignItems Css.center, Css.property "gap" "2px" ] ]
-                        [ Icons.iconsAnnotateWithAttributes
-                            (Icons.iconsAnnotateAttributes
-                                |> Rs.s_root
-                                    (id (toolbarHovercardTypeToId Annotation)
-                                        :: iconsAttr "gs-toolbar-annotate" "Annotate" config.annotateDisabled UserToggleAnnotationSettings
-                                    )
-                                |> Rs.s_highlight [ css [ Css.property "fill" Theme.Colors.greyBlue500 |> Css.important ] ]
-                            )
-                            {}
+                        [ GraphFilterView.toolbarButton vc { activeFilters = config.activeFilters, open = config.filterOpen }
                         , div
                             (css (highlightBackgroundWhen config.focusActive)
                                 :: iconsAttrWithHint "gs-toolbar-focus" "Focus" (Just Shortcuts.focus) config.focusDisabled UserClickedToolbarFocus
@@ -146,8 +164,6 @@ view vc config =
                         ]
                     )
                 )
-            |> Rs.s_graphFilter
-                (Just (GraphFilterView.toolbarButton vc { activeFilters = config.activeFilters, open = config.filterOpen }))
             |> Rs.s_iconsDisplayConfiguration
                 (Just
                     (Icons.iconsDisplayConfigurationWithAttributes
@@ -171,7 +187,9 @@ view vc config =
                     Nothing
                 )
         )
-        { iconsRedo =
+        -- Figma draws the iconsRedo slot first: the two slots swap their
+        -- content so Undo comes before Redo (design review 2026-12-11)
+        { iconsUndo =
             { variant =
                 Icons.iconsRedoWithAttributes
                     (Icons.iconsRedoAttributes
@@ -180,7 +198,7 @@ view vc config =
                     )
                     { root = { state = Icons.IconsRedoStateActive } }
             }
-        , iconsUndo =
+        , iconsRedo =
             { variant =
                 Icons.iconsUndoWithAttributes
                     (Icons.iconsUndoAttributes

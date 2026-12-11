@@ -70,7 +70,7 @@ chips vc model =
             []
 
 
-{-| A small switch and "in time order" inside the focus chip. The tooltip
+{-| A small switch and "keep time order" inside the focus chip. The tooltip
 says exactly what it does (see `Model.Pathfinder.Focus`).
 -}
 timeOrderOption : View.Config -> Bool -> Html Msg
@@ -92,15 +92,25 @@ timeOrderOption vc on =
             , disabled = False
             , msg = UserToggledFocusAfterArrival
             }
-        , span [] [ Locale.text vc.locale "in time order" ]
+        , span [] [ Locale.text vc.locale "keep time order" ]
         ]
 
 
 summaryText : View.Config -> Summary -> String
 summaryText vc summary =
+    let
+        count one many n =
+            if n == 1 then
+                Locale.string vc.locale one
+
+            else
+                Locale.interpolated vc.locale many [ String.fromInt n ]
+    in
     case summary of
         Around { downstream, upstream } ->
-            Locale.interpolated vc.locale "{0} downstream · {1} upstream" [ String.fromInt downstream, String.fromInt upstream ]
+            -- where the money came from, then where it went (design review
+            -- 2026-12-11: plainer than up- and downstream)
+            count "1 source" "{0} sources" upstream ++ " · " ++ count "1 destination" "{0} destinations" downstream
 
         Between { from, to } ->
             Locale.interpolated vc.locale "paths from {0} to {1}" [ name from, name to ]
