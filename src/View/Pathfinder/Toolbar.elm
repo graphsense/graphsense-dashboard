@@ -116,10 +116,7 @@ view vc config =
                         ]
          in
          SettingsComponents.toolbarInstances
-            -- Figma draws Delete before Annotate; the design (review
-            -- 2026-12-11) has Annotate first, so the two slots swap their
-            -- content until the toolbar in Figma is reordered
-            |> Rs.s_iconsDelete
+            |> Rs.s_iconsAnnotate
                 (Just
                     (Icons.iconsAnnotateWithAttributes
                         (Icons.iconsAnnotateAttributes
@@ -132,7 +129,7 @@ view vc config =
                         {}
                     )
                 )
-            |> Rs.s_iconsAnnotate
+            |> Rs.s_iconsDelete
                 (Just
                     (Icons.iconsDeleteWithAttributes
                         (Icons.iconsDeleteAttributes
@@ -143,27 +140,23 @@ view vc config =
                         {}
                     )
                 )
-            -- Focus sits right of the filter button (design review
-            -- 2026-12-11), hand-placed until the toolbar in Figma has a
-            -- slot for it
-            |> Rs.s_graphFilter
+            |> Rs.s_iconsFocus
                 (Just
-                    (div [ css [ Css.displayFlex, Css.alignItems Css.center, Css.property "gap" "2px" ] ]
-                        [ GraphFilterView.toolbarButton vc { activeFilters = config.activeFilters, open = config.filterOpen }
-                        , div
-                            (css (highlightBackgroundWhen config.focusActive)
-                                :: iconsAttrWithHint "gs-toolbar-focus" "Focus" (Just Shortcuts.focus) config.focusDisabled UserClickedToolbarFocus
+                    (div
+                        (css (highlightBackgroundWhen config.focusActive)
+                            :: iconsAttrWithHint "gs-toolbar-focus" "Focus" (Just Shortcuts.focus) config.focusDisabled UserClickedToolbarFocus
+                        )
+                        [ Icons.iconsFocusWithAttributes
+                            (Icons.iconsFocusAttributes
+                                |> Rs.s_corners [ css [ Css.property "fill" Theme.Colors.greyBlue500 |> Css.important ] ]
+                                |> Rs.s_center [ css [ Css.property "fill" Theme.Colors.greyBlue500 |> Css.important ] ]
                             )
-                            [ Icons.iconsFocusWithAttributes
-                                (Icons.iconsFocusAttributes
-                                    |> Rs.s_corners [ css [ Css.property "fill" Theme.Colors.greyBlue500 |> Css.important ] ]
-                                    |> Rs.s_center [ css [ Css.property "fill" Theme.Colors.greyBlue500 |> Css.important ] ]
-                                )
-                                {}
-                            ]
+                            {}
                         ]
                     )
                 )
+            |> Rs.s_iconsGraphFilter
+                (Just (GraphFilterView.toolbarButton vc { activeFilters = config.activeFilters, open = config.filterOpen }))
             |> Rs.s_iconsDisplayConfiguration
                 (Just
                     (Icons.iconsDisplayConfigurationWithAttributes
@@ -187,18 +180,7 @@ view vc config =
                     Nothing
                 )
         )
-        -- Figma draws the iconsRedo slot first: the two slots swap their
-        -- content so Undo comes before Redo (design review 2026-12-11)
         { iconsUndo =
-            { variant =
-                Icons.iconsRedoWithAttributes
-                    (Icons.iconsRedoAttributes
-                        |> Rs.s_root
-                            (iconsAttrWithHint "gs-toolbar-redo" "Redo" (Just Shortcuts.redo) config.redoDisabled UserClickedRedo)
-                    )
-                    { root = { state = Icons.IconsRedoStateActive } }
-            }
-        , iconsRedo =
             { variant =
                 Icons.iconsUndoWithAttributes
                     (Icons.iconsUndoAttributes
@@ -207,10 +189,19 @@ view vc config =
                     )
                     { root = { state = Icons.IconsUndoStateActive } }
             }
+        , iconsRedo =
+            { variant =
+                Icons.iconsRedoWithAttributes
+                    (Icons.iconsRedoAttributes
+                        |> Rs.s_root
+                            (iconsAttrWithHint "gs-toolbar-redo" "Redo" (Just Shortcuts.redo) config.redoDisabled UserClickedRedo)
+                    )
+                    { root = { state = Icons.IconsRedoStateActive } }
+            }
 
-        -- the filter button comes whole through the graphFilter slot; these
-        -- only feed the generated default, which is never drawn
+        -- the filter button comes whole through the iconsGraphFilter slot;
+        -- these only feed the generated default, which is never drawn
         , countBadge = { count = String.fromInt config.activeFilters }
-        , graphFilter = { badgeVisible = config.activeFilters > 0 }
+        , iconsGraphFilter = { badgeVisible = config.activeFilters > 0 }
         , root = { highlightVisible = False, graphFilterVisible = True }
         }
