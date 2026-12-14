@@ -100,8 +100,15 @@ view vc model selection =
         (GraphFilters.multiSelectionPanelAttributes
             |> Rs.s_root
                 [ testId "gs-selection-stats"
-                , css (sidePanelCss ++ [ Css.marginRight (Css.px 16) ])
+                , css (List.map Css.important sidePanelCss ++ [ Css.marginRight (Css.px 16) ])
                 ]
+            -- The root is a flex column capped at the window height. Its
+            -- overflow has to beat the generated `overflow: hidden` (hence
+            -- important, see CLAUDE.md), and header and body must not
+            -- shrink, or long open lists squeeze and clip them instead of
+            -- letting the panel scroll.
+            |> Rs.s_header [ css [ Css.flexShrink (Css.num 0) ] ]
+            |> Rs.s_body [ css [ Css.flexShrink (Css.num 0) ] ]
             |> Rs.s_close
                 [ testId "gs-selection-stats-close"
                 , title (Locale.string vc.locale "Clear selection")
