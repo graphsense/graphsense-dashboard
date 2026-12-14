@@ -601,6 +601,22 @@ suite =
                             [ openHovercard >> Expect.equal Nothing
                             , App.model >> .graphFilter >> .editingLimit >> Expect.equal False
                             ]
+            , test "Escape closes it first and leaves the selection alone" <|
+                \_ ->
+                    let
+                        opened =
+                            graph
+                                |> App.mapModel (s_selection (SelectedAddress (addr "c")))
+                                |> filter GraphFilterMsg.UserClickedToggleFilter
+                                |> filter GraphFilterMsg.UserClickedChangeLimit
+                    in
+                    opened
+                        |> App.step UserReleasedEscape
+                        |> Expect.all
+                            [ openHovercard >> Expect.equal Nothing
+                            , App.model >> .graphFilter >> .editingLimit >> Expect.equal False
+                            , App.model >> .selection >> Expect.equal (SelectedAddress (addr "c"))
+                            ]
             , test "no badge and no status row while no filter is on" <|
                 \_ ->
                     graph

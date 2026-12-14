@@ -31,6 +31,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Expanding a service address explains in plain words why it cannot be expanded and how to follow single transactions from the side panel ("Cannot expand a service")
 
 ### Fixed
+- Escape closes an open filter or settings popover first, before it leaves focus or clears the selection
 - Closing the details panel of a selection, or clearing a multi-selection, now also takes the selection marks off the nodes; they stayed drawn as selected and the selection was stuck
 - Select all (Ctrl/Cmd+A) leaves out the nodes the filters hide
 - The search placeholder in English read "Address, transaction, Actor"; actor is lower case now, like the other kinds

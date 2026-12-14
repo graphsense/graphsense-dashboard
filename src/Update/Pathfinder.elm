@@ -1421,7 +1421,15 @@ updateByMsg uc msg model =
             n { model | shiftPressed = False }
 
         UserReleasedEscape ->
-            if model.onGraphSearch.visible then
+            if model.toolbarHovercard /= Nothing then
+                -- an open toolbar popover (filters, settings) closes first
+                n
+                    { model
+                        | toolbarHovercard = Nothing
+                        , graphFilter = GraphFilterUpdate.update uc.locale.zone GraphFilterMsg.UserClickedCloseFilter model.graphFilter
+                    }
+
+            else if model.onGraphSearch.visible then
                 n { model | onGraphSearch = OnGraphSearchUpdate.close }
 
             else if model.focus /= Nothing then
