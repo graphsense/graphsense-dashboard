@@ -19,6 +19,7 @@ and lists are drawn here until the Figma panel has this layout.
 
 import Config.View as View
 import Css
+import Css.Global
 import Css.Pathfinder exposing (sidePanelCss)
 import Html.Styled exposing (Html, div, text)
 import Html.Styled.Attributes exposing (css, title)
@@ -28,6 +29,7 @@ import Model.Pathfinder.Selection exposing (MultiSelectOptions, SelectionList(..
 import Model.Pathfinder.SelectionStats as SelectionStats
 import Msg.Pathfinder exposing (Msg(..))
 import RecordSetter as Rs
+import Theme.Colors as Colors
 import Theme.Html.GraphFilters as GraphFilters
 import Theme.Html.Icons as Icons
 import Theme.Html.SidePanelComponents as SidePanelComponents
@@ -202,7 +204,29 @@ listTab tid label count list content =
                     { root = { label = label, number = String.fromInt count } }
             , disabled = count == 0
             , content =
-                content |> Maybe.map (\c -> div [ css [ Css.width (Css.pct 100), Css.paddingBottom (Css.px 8) ] ] [ c ])
+                content |> Maybe.map (\c -> div [ css listScroll ] [ c ])
             , onClick = UserToggledSelectionList list
             }
         ]
+
+
+{-| An open list scrolls on its own, capped as the tables of the address
+details (300px), so the numbers and the other list stay in view; the panel
+itself scrolls only when the window is too small for all of it. The column
+heads stay on top while the rows scroll.
+-}
+listScroll : List Css.Style
+listScroll =
+    [ Css.width (Css.pct 100)
+    , Css.maxHeight (Css.px 300)
+    , Css.overflowY Css.auto
+    , Css.paddingBottom (Css.px 8)
+    , Css.Global.descendants
+        [ Css.Global.selector "thead th"
+            [ Css.position Css.sticky |> Css.important
+            , Css.top Css.zero |> Css.important
+            , Css.zIndex (Css.int 1)
+            , Css.property "background-color" Colors.white |> Css.important
+            ]
+        ]
+    ]
