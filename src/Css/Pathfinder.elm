@@ -8,6 +8,7 @@ module Css.Pathfinder exposing
     , plainLinkStyle
     , searchBoxMinWidth
     , sidePanelCss
+    , sidePanelMaxHeight
     , topPanelStyle
     , topRightPanelStyle
     )
@@ -172,7 +173,14 @@ fullWidth =
 
 sidePanelCss : List Css.Style
 sidePanelCss =
-    [ Css.calc (Css.vh 100) Css.minus (Css.px <| topRightPanelY) |> Css.maxHeight
+    [ sidePanelMaxHeight
     , Css.overflowY Css.auto
     , Css.overflowX Css.hidden
     ]
+
+
+{-| A side panel ends at the bottom of the window.
+-}
+sidePanelMaxHeight : Css.Style
+sidePanelMaxHeight =
+    Css.calc (Css.vh 100) Css.minus (Css.px <| topRightPanelY) |> Css.maxHeight

@@ -20,7 +20,7 @@ and lists are drawn here until the Figma panel has this layout.
 import Config.View as View
 import Css
 import Css.Global
-import Css.Pathfinder exposing (sidePanelCss)
+import Css.Pathfinder exposing (sidePanelMaxHeight)
 import Html.Styled exposing (Html, div, text)
 import Html.Styled.Attributes exposing (css, title)
 import Model.Pathfinder as Pathfinder
@@ -102,13 +102,12 @@ view vc model selection =
         (GraphFilters.multiSelectionPanelAttributes
             |> Rs.s_root
                 [ testId "gs-selection-stats"
-                , css (List.map Css.important sidePanelCss ++ [ Css.marginRight (Css.px 16) ])
+                , css [ sidePanelMaxHeight, Css.marginRight (Css.px 16) ]
                 ]
-            -- The root is a flex column capped at the window height. Its
-            -- overflow has to beat the generated `overflow: hidden` (hence
-            -- important, see CLAUDE.md), and header and body must not
-            -- shrink, or long open lists squeeze and clip them instead of
-            -- letting the panel scroll.
+            -- The root is a flex column capped at the window height that
+            -- does not scroll itself (one scrollbar, not two): header and
+            -- numbers keep their size, the open lists share the height
+            -- left and scroll each on its own (`listTab`).
             |> Rs.s_header [ css [ Css.flexShrink (Css.num 0) ] ]
             |> Rs.s_body [ css [ Css.flexShrink (Css.num 0) ] ]
             |> Rs.s_close
@@ -194,7 +193,18 @@ while open.
 -}
 listTab : String -> String -> Int -> SelectionList -> Maybe (Html Msg) -> Html Msg
 listTab tid label count list content =
-    div [ testId tid, css [ Css.width (Css.pct 100) ] ]
+    div
+        [ testId tid
+        , css
+            (Css.width (Css.pct 100)
+                :: (if content == Nothing then
+                        []
+
+                    else
+                        shrinkWhenOpen
+                   )
+            )
+        ]
         [ dataTab
             { title =
                 SidePanelComponents.sidePanelListHeaderTitleWithNumberWithAttributes
@@ -210,14 +220,43 @@ listTab tid label count list content =
         ]
 
 
-{-| An open list scrolls on its own, capped as the tables of the address
-details (300px), so the numbers and the other list stay in view; the panel
-itself scrolls only when the window is too small for all of it. The column
-heads stay on top while the rows scroll.
+{-| An open list may shrink to the room the panel has left: the list, the
+open tab inside it and the tab's content wrapper are shrinking flex columns
+down to `listScroll`, while the tab's title row keeps its height. Only while
+open: the closed tab is laid out by the generated component alone.
+-}
+shrinkWhenOpen : List Css.Style
+shrinkWhenOpen =
+    [ Css.displayFlex
+    , Css.flexDirection Css.column
+    , Css.flexShrink (Css.num 1)
+    , Css.minHeight Css.zero
+    , Css.Global.children
+        [ Css.Global.div
+            [ Css.flexShrink (Css.num 1)
+            , Css.minHeight Css.zero
+            , Css.Global.children
+                [ Css.Global.div [ Css.flexShrink (Css.num 0) ]
+                , Css.Global.selector "div:last-child"
+                    [ Css.flexShrink (Css.num 1)
+                    , Css.minHeight Css.zero
+                    , Css.displayFlex
+                    , Css.flexDirection Css.column
+                    ]
+                ]
+            ]
+        ]
+    ]
+
+
+{-| The rows of an open list scroll on their own, capped as the tables of
+the address details (300px) and shorter when the window has less room; the
+column heads stay on top while the rows scroll.
 -}
 listScroll : List Css.Style
 listScroll =
     [ Css.width (Css.pct 100)
+    , Css.minHeight Css.zero
     , Css.maxHeight (Css.px 300)
     , Css.overflowY Css.auto
     , Css.paddingBottom (Css.px 8)
