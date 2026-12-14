@@ -45,6 +45,7 @@ import Css
         , top
         , width
         )
+import Css.Global
 import Theme.Colors as TColors
 import Util.View
 
@@ -119,11 +120,29 @@ bottomCenterPanelStyle =
     ]
 
 
+{-| The right column over the graph: the side panel at the top, the overview
+map at the bottom. A column that wraps to the left: when the panel's content
+would reach the map, the map moves to a column of its own, left of the
+panel; otherwise it stays in the corner. The box spans the graph and lets
+pointer events through; its children take them.
+-}
 topRightPanelStyle : View.Config -> List Style
 topRightPanelStyle _ =
     [ position absolute
     , px 0 |> right
+    , px 0 |> Css.left
     , top (px topRightPanelY)
+    , px 0 |> bottom
+    , Css.displayFlex
+    , Css.flexDirection Css.column
+    , Css.flexWrap Css.wrapReverse
+
+    -- wrap-reverse swaps the cross axis: flex-start is the right edge
+    , Css.alignItems Css.flexStart
+    , Css.property "align-content" "flex-start"
+    , Css.property "column-gap" "16px"
+    , Css.property "pointer-events" "none"
+    , Css.Global.children [ Css.Global.everything [ Css.property "pointer-events" "all" ] ]
     ]
 
 

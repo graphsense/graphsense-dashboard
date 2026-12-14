@@ -1,7 +1,9 @@
 module View.Pathfinder.Overview exposing (view)
 
 {-| The overview map, bottom right of the graph (bottom left is where the
-notifications appear).
+notifications appear), in the right column under the side panel
+(`Css.Pathfinder.topRightPanelStyle`): it moves left of the panel only when
+the panel's content would reach it.
 
 The dots and edges are drawn in a lazy layer that depends on the graph only;
 the viewport box on top is the one part that follows every pan and zoom.
@@ -93,12 +95,14 @@ view vc model dim =
         text ""
 
 
+{-| In the right column: at its bottom, as far from the edges as before.
+-}
 panelPosition : List Css.Style
 panelPosition =
-    [ Css.position Css.absolute
-    , Css.right (Css.px 16)
-    , Css.bottom (Css.px 24)
-    , Css.property "pointer-events" "all"
+    [ Css.marginTop Css.auto
+    , Css.marginRight (Css.px 16)
+    , Css.marginBottom (Css.px 24)
+    , Css.flexShrink (Css.num 0)
     ]
 
 
@@ -133,11 +137,7 @@ panel vc model viewport layout =
             |> Rs.s_root
                 [ testId "gs-overview"
                 , css
-                    [ Css.important (Css.position Css.absolute)
-                    , Css.right (Css.px 16)
-                    , Css.bottom (Css.px 24)
-                    , Css.property "pointer-events" "all"
-                    ]
+                    (Css.important (Css.position Css.relative) :: panelPosition)
                 ]
             |> Rs.s_hide
                 [ testId "gs-overview-hide"

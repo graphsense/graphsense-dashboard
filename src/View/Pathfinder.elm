@@ -91,9 +91,6 @@ view pluginStates vc model =
     , topCenterPanel pluginStates vc gc model
     , topRightPanel pluginStates vc model
     , bottomCenterPanel vc model
-    , vc.size
-        |> Maybe.map (OverviewView.view vc model)
-        |> Maybe.withDefault none
     , case ( model.selection, vc.size ) of
         ( Pathfinder.MultiSelect selection, Just dim ) ->
             SelectionToolbarView.view vc model selection dim
@@ -729,6 +726,9 @@ topRightPanel pluginStates vc model =
 
             _ ->
                 detailsView pluginStates vc model
+        , vc.size
+            |> Maybe.map (OverviewView.view vc model)
+            |> Maybe.withDefault none
         ]
 
 
