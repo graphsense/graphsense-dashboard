@@ -134,15 +134,28 @@ txEdges hidden network =
             )
 
 
+{-| A swap or bridge joins its leg txs where they are on the graph, else the
+addresses it is drawn between: a bridge drawn from its row alone is keyed by
+`row:` ids that are no node, and a bridge's leg on the other chain is often
+not loaded. Keyed by the leg txs only, focus never crossed such a bridge.
+-}
 conversionEdges : GraphFilter.Result -> Network -> List Edge
 conversionEdges hidden network =
+    let
+        endpoint txId addressId =
+            if Dict.member txId network.txs then
+                txId
+
+            else
+                addressId
+    in
     network.conversions
-        |> Dict.keys
-        |> List.filter (\key -> not (Set.member key hidden.hiddenConversions))
+        |> Dict.toList
+        |> List.filter (\( key, _ ) -> not (Set.member key hidden.hiddenConversions))
         |> List.map
-            (\( input, output ) ->
-                { from = input
-                , to = output
+            (\( ( input, output ), conversion ) ->
+                { from = endpoint input conversion.inputAddressId
+                , to = endpoint output conversion.outputAddressId
                 , time =
                     Dict.get output network.txs
                         |> Maybe.map Tx.getRawTimestamp
