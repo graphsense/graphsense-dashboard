@@ -1,13 +1,15 @@
 // Drop data the code generator never reads from a Figma snapshot (theme/figma.json),
 // in place: the refresh asks for geometry=paths, and the REST API then also sends
 // each vector's `vectorNetwork` (vertices, segments, regions), which is a quarter
-// to half of the file.
+// to half of the file. It also drops the file's `thumbnailUrl`: a pre-signed S3
+// link that expires, and whose X-Amz-Credential secret scanners report as an
+// AWS access key.
 //
 // Usage: node tools/strip_figma_json.mjs <figma.json> [<figma.json> ...]
 // Keeps the layout the refresh writes: { "plugin_name": ..., "figma": <compact JSON>}
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 
-const UNUSED_KEYS = new Set(['vectorNetwork']);
+const UNUSED_KEYS = new Set(['vectorNetwork', 'thumbnailUrl']);
 
 function strip(value) {
   if (Array.isArray(value)) {
