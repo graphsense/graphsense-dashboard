@@ -682,6 +682,30 @@ foldWidth days =
     4 + 10 * logBase 10 (toFloat (max 1 days)) |> round |> toFloat |> clamp 12 40 |> (+) 3
 
 
+{-| The widest a bar gets in a stretched slot (see `stripLayout`).
+-}
+maxBarWidth : Float
+maxBarWidth =
+    24
+
+
+{-| Where a bar of `width` sits in its slot: a slot wider than the bar moves
+it towards the strip's end it is closer to, so the first bar starts at the
+left end and the last one ends at the right.
+-}
+barInset : Placed -> Float -> Float -> Float
+barInset p room width =
+    let
+        along =
+            if stripWidth - p.w <= 0 then
+                0.5
+
+            else
+                clamp 0 1 (p.x / (stripWidth - p.w))
+    in
+    (room - width) * along
+
+
 dayMillis : Int
 dayMillis =
     86400000
@@ -701,8 +725,11 @@ type alias Placed =
 
 {-| Where everything goes on the strip (design notes of 2026-11-30): every
 bar gets a slot of the same width, the drawing width shared out, but between
-2 and 12 px. Bars at the 12 px cap are centred instead of stretched. When the
-slots would not fit at 2 px, the folds shrink to their minimum first.
+2 and 12 px. Bars at the 12 px cap leave width over: the folds share it. A
+case without folds stretches its slots over the whole width instead, so the
+first and last bar sit at the strip's ends, under their dates (Adva,
+2026-12-15); its bars stay at most `maxBarWidth` wide. When the slots would
+not fit at 2 px, the folds shrink to their minimum first.
 -}
 stripLayout : List Bucket -> { items : List Placed, runs : List ( Float, Float ), slot : Float, capped : Bool, fits : Bool }
 stripLayout buckets =
@@ -732,8 +759,11 @@ stripLayout buckets =
                 1
 
         ( foldW, slot ) =
-            if capped then
+            if capped && not (List.isEmpty folds) then
                 ( fullFolds >> (*) spread, 12 )
+
+            else if capped then
+                ( fullFolds, fullSlot )
 
             else if fullSlot >= 2 then
                 ( fullFolds, fullSlot )
@@ -1158,6 +1188,13 @@ activityStrip vc f buckets =
                         )
 
                 BarItem b ->
+                    let
+                        barW =
+                            min maxBarWidth (p.w - space)
+
+                        inset =
+                            barInset p (p.w - space) barW
+                    in
                     place p
                         [ testId "gs-filter-strip-bar" ]
                         ([ -- behind the bar: the bar a click would pick
@@ -1168,8 +1205,8 @@ activityStrip vc f buckets =
                                     [ Css.position Css.absolute
                                     , Css.top (Css.px 0.75)
                                     , Css.bottom (Css.px 0.75)
-                                    , Css.left (Css.px -1.5)
-                                    , Css.width (Css.px (max 4 (p.w - space + 3)))
+                                    , Css.left (Css.px (inset - 1.5))
+                                    , Css.width (Css.px (max 4 (barW + 3)))
                                     , Css.boxSizing Css.borderBox
                                     , Css.borderRadius (Css.px 2)
                                     , Css.border3 (Css.px 1.5) Css.solid Css.transparent
@@ -1184,11 +1221,12 @@ activityStrip vc f buckets =
                             text ""
                          , if b.count > 0 && top > 0 then
                             div
-                                [ css
+                                [ testId "gs-filter-strip-fill"
+                                , HA.style "left" (String.fromFloat inset ++ "px")
+                                , HA.style "width" (String.fromFloat barW ++ "px")
+                                , css
                                     [ Css.position Css.absolute
-                                    , Css.left Css.zero
                                     , Css.bottom (Css.px 3)
-                                    , Css.width (Css.px (p.w - space))
                                     , Css.height (Css.px (3 + sqrt (toFloat b.count / toFloat top) * 22))
                                     , Css.borderRadius (Css.px 1)
                                     , Css.property "background-color" <|

@@ -18,7 +18,6 @@ import Svg.Styled exposing (Attribute, Svg, g, path)
 import Svg.Styled.Attributes exposing (css, rx, ry, transform)
 import Theme.Colors as Colors
 import Theme.Svg.SelectionLook as SelectionLook
-import Util.Graph exposing (translate)
 
 
 fill : String
@@ -26,7 +25,8 @@ fill =
     Colors.blue100
 
 
-{-| The halo behind an address node, centred on ( x, y ).
+{-| The halo behind an address node, centred on ( x, y ), `nodeHaloScale` of
+the Figma size.
 -}
 node : { x : Float, y : Float } -> Svg msg
 node { x, y } =
@@ -34,8 +34,30 @@ node { x, y } =
         d =
             SelectionLook.selectionHaloNodeAddressHalo_details
     in
-    g [ translate (x - d.width / 2) (y - d.height / 2) |> transform ]
+    g
+        [ "translate("
+            ++ String.fromFloat x
+            ++ " "
+            ++ String.fromFloat y
+            ++ ") scale("
+            ++ String.fromFloat nodeHaloScale
+            ++ ") translate("
+            ++ String.fromFloat (-d.width / 2)
+            ++ " "
+            ++ String.fromFloat (-d.height / 2)
+            ++ ")"
+            |> transform
+        ]
         [ SelectionLook.selectionHaloNodeAddress {} ]
+
+
+{-| A little smaller than in Figma (66 to 62 px across; Adva, 2026-12-15:
+"a tiny bit smaller"), still outside the cluster ring (54 px, 3 px stroke,
+5 px while a sibling is hovered), which it has to enclose.
+-}
+nodeHaloScale : Float
+nodeHaloScale =
+    62 / 66
 
 
 {-| Restyles the generated highlight ellipse of a tx node as the tx halo; the
