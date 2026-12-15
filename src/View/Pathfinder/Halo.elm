@@ -25,8 +25,7 @@ fill =
     Colors.blue100
 
 
-{-| The halo behind an address node, centred on ( x, y ), `nodeHaloScale` of
-the Figma size.
+{-| The halo behind an address node, centred on ( x, y ), `nodeHaloSize` across.
 -}
 node : { x : Float, y : Float } -> Svg msg
 node { x, y } =
@@ -40,7 +39,7 @@ node { x, y } =
             ++ " "
             ++ String.fromFloat y
             ++ ") scale("
-            ++ String.fromFloat nodeHaloScale
+            ++ String.fromFloat (nodeHaloSize / d.width)
             ++ ") translate("
             ++ String.fromFloat (-d.width / 2)
             ++ " "
@@ -51,13 +50,14 @@ node { x, y } =
         [ SelectionLook.selectionHaloNodeAddress {} ]
 
 
-{-| A little smaller than in Figma (66 to 62 px across; Adva, 2026-12-15:
-"a tiny bit smaller"), still outside the cluster ring (54 px, 3 px stroke,
-5 px while a sibling is hovered), which it has to enclose.
+{-| The halo's diameter: 62 px, down from 66 (Adva, 2026-12-15: "a tiny bit
+smaller"), still outside the cluster ring (54 px, 3 px stroke, 5 px while a
+sibling is hovered), which it has to enclose. Figma has 62 px since then too;
+scaling to it keeps the size right before and after the next theme refresh.
 -}
-nodeHaloScale : Float
-nodeHaloScale =
-    62 / 66
+nodeHaloSize : Float
+nodeHaloSize =
+    62
 
 
 {-| Restyles the generated highlight ellipse of a tx node as the tx halo; the
