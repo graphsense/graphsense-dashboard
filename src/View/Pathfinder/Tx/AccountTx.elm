@@ -33,7 +33,7 @@ import Util.Data as Data
 import Util.Graph exposing (decodeCoords, translate)
 import Util.Tooltip
 import Util.TooltipType
-import Util.View exposing (ifTrue, onClickWithStop)
+import Util.View exposing (ifTrue, onClickWithStop, testId, testKey)
 import View.Locale as Locale
 import View.Pathfinder.Halo as Halo
 import View.Pathfinder.Tx.Path exposing (pickPathFunction)
@@ -263,59 +263,76 @@ edge vc pc account tx annotation =
 
         highlight =
             pc.hideForExport /= Exporting True && (tx.hovered || tx.selected)
+
+        txId =
+            Id.init account.raw.network account.raw.identifier
+
+        txPos =
+            tx |> toPosition
+
+        -- A leg is drawn for each end that is on the graph, as for a utxo tx:
+        -- a tx whose sender was not handed over to a new tab (or was deleted)
+        -- still shows its edge to the receiver, and the other way round.
+        leftLeg =
+            account.fromAddress
+                |> Maybe.map
+                    (\fro ->
+                        let
+                            fromPos =
+                                fro |> toPosition
+
+                            leftSign =
+                                signX fromPos txPos
+                        in
+                        ( Id.toString txId ++ "in"
+                        , pickPathFunction False
+                            highlight
+                            colorFinal
+                            isConversionLeg
+                            ""
+                            (fromPos.x * unit + (radA * leftSign))
+                            (fromPos.y * unit)
+                            (txPos.x * unit - (radTx * leftSign))
+                            (txPos.y * unit)
+                            (A.animate tx.clock tx.opacity)
+                        )
+                    )
+
+        rightLeg =
+            account.toAddress
+                |> Maybe.map
+                    (\too ->
+                        let
+                            toPos =
+                                too |> toPosition
+
+                            rightSign =
+                                signX txPos toPos
+                        in
+                        ( Id.toString txId ++ "out"
+                        , pickPathFunction True
+                            highlight
+                            colorFinal
+                            isConversionLeg
+                            ""
+                            (txPos.x * unit + (radTx * rightSign))
+                            (txPos.y * unit)
+                            (toPos.x * unit - (radA * rightSign))
+                            (toPos.y * unit)
+                            (A.animate tx.clock tx.opacity)
+                        )
+                    )
     in
-    Maybe.map2
-        (\fro too ->
-            let
-                txId =
-                    Id.init account.raw.network account.raw.identifier
+    case List.filterMap identity [ leftLeg, rightLeg ] of
+        [] ->
+            text ""
 
-                txPos =
-                    tx |> toPosition
-
-                fromPos =
-                    fro |> toPosition
-
-                toPos =
-                    too |> toPosition
-
-                leftSign =
-                    signX fromPos txPos
-
-                leftLeg =
-                    ( Id.toString txId
-                    , pickPathFunction False
-                        highlight
-                        colorFinal
-                        isConversionLeg
-                        ""
-                        (fromPos.x * unit + (radA * leftSign))
-                        (fromPos.y * unit)
-                        (txPos.x * unit - (radTx * leftSign))
-                        (txPos.y * unit)
-                        (A.animate tx.clock tx.opacity)
-                    )
-
-                rightSign =
-                    signX txPos toPos
-
-                rightLeg =
-                    ( Id.toString txId
-                    , pickPathFunction True
-                        highlight
-                        colorFinal
-                        isConversionLeg
-                        ""
-                        (txPos.x * unit + (radTx * rightSign))
-                        (txPos.y * unit)
-                        (toPos.x * unit - (radA * rightSign))
-                        (toPos.y * unit)
-                        (A.animate tx.clock tx.opacity)
-                    )
-            in
-            [ leftLeg, rightLeg ]
+        legs ->
+            legs
                 |> Keyed.node "g"
-                    [ txId
+                    [ testId "gs-account-tx-edge"
+                    , testKey (Id.toString tx.id)
+                    , txId
                         |> UserMovesMouseOverTx
                         |> onMouseOver
                     , txId
@@ -327,7 +344,3 @@ edge vc pc account tx annotation =
                     ]
                 |> List.singleton
                 |> g (tooltipEventHandlers vc tx.id account)
-        )
-        account.fromAddress
-        account.toAddress
-        |> Maybe.withDefault (text "")

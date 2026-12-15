@@ -3217,6 +3217,12 @@ updateByMsg uc msg model =
                                     ToolbarHovercardMsg
                                     >> CmdEffect
                                     >> List.singleton
+                                    >> (if hovercardId == Annotation then
+                                            flip (++) [ focusAnnotationLabel ]
+
+                                        else
+                                            identity
+                                       )
                                 )
                     )
                 |> Maybe.withDefault (n model)
@@ -3263,7 +3269,7 @@ updateByMsg uc msg model =
                                 >> List.singleton
                             )
             in
-            ( resultModel, effn ++ eff ++ [ Task.attempt (\_ -> NoOp) (Dom.focus "annotation-label-textbox") |> CmdEffect ] )
+            ( resultModel, effn ++ eff )
 
         UserOpensAddressAnnotationDialog id ->
             let
@@ -3281,7 +3287,7 @@ updateByMsg uc msg model =
                                 >> List.singleton
                             )
             in
-            ( resultModel, effn ++ eff ++ [ Task.attempt (\_ -> NoOp) (Dom.focus "annotation-label-textbox") |> CmdEffect ] )
+            ( resultModel, effn ++ eff )
 
         WorkflowNextUtxoTx config neighborId wm ->
             WorkflowNextUtxoTx.update config wm
@@ -3413,17 +3419,24 @@ updateByMsg uc msg model =
                     n model
 
         BrowserGotBulkAddresses addresses ->
+            -- only a loaded graph asks for these (see fromDeserialized): its
+            -- addresses are on the graph already, where the file put them, so
+            -- keep the view the load fitted instead of panning to each one
             addresses
                 |> List.foldl
                     (\address mod ->
                         and (browserGotAddressData uc (Id.init address.currency address.address) Auto address) mod
                     )
                     (n model)
+                |> Tuple.mapFirst (s_transform model.transform)
 
         BrowserGotBulkTxs deserializing txs ->
             let
+                -- the txs of a loaded graph only join it now: fit the view
+                -- again, so it covers them too (see fromDeserialized)
                 updatedModel =
                     { model | network = ingestTxs model.config model.network deserializing.deserialized.txs txs }
+                        |> fitGraph uc
 
                 positionedByFile =
                     deserializing.deserialized.addresses
@@ -3579,56 +3592,89 @@ updateByMsg uc msg model =
             case model.selection of
                 MultiSelect selections ->
                     let
-                        -- Collect y coordinates from selected addresses and transactions
-                        getYCoords sel =
+                        position sel =
                             case sel of
                                 MSelectedAddress id ->
                                     Dict.get id model.network.addresses
-                                        |> Maybe.map (.y >> A.getTo)
+                                        |> Maybe.map (\a -> ( sel, a.x, A.getTo a.y ))
 
                                 MSelectedTx id ->
                                     Dict.get id model.network.txs
-                                        |> Maybe.map (.y >> A.getTo)
+                                        |> Maybe.map (\tx -> ( sel, tx.x, A.getTo tx.y ))
 
-                        yCoords =
+                        -- Selected nodes that share a column cannot share a row.
+                        -- Rank each node within its column, top to bottom, and
+                        -- align the nodes of equal rank with each other. Putting
+                        -- them all on one row left the overlap pass to restack
+                        -- each column below that row in id order, so a selection
+                        -- whose rows already lined up moved down and got shuffled.
+                        -- "Same column" is the overlap pass's own test (closer
+                        -- than nodeXOffset), so nodes off the grid count too.
+                        ranked =
                             selections
-                                |> List.filterMap getYCoords
-                                |> List.sort
+                                |> List.filterMap position
+                                |> List.sortBy (\( _, _, y ) -> y)
+                                |> List.Extra.mapAccuml
+                                    (\above ( sel, x, y ) ->
+                                        ( x :: above
+                                        , ( List.Extra.count (\ax -> abs (ax - x) < nodeXOffset) above, sel, y )
+                                        )
+                                    )
+                                    []
+                                |> Tuple.second
 
-                        -- Calculate median y coordinate
-                        medianY =
+                        median ys =
                             let
-                                len =
-                                    List.length yCoords
-                            in
-                            if len == 0 then
-                                0
+                                sorted =
+                                    List.sort ys
 
-                            else if modBy 2 len == 1 then
-                                -- Odd number: take middle element
-                                List.drop (len // 2) yCoords
-                                    |> List.head
-                                    |> Maybe.withDefault 0
+                                len =
+                                    List.length sorted
+
+                                at i =
+                                    List.drop i sorted |> List.head |> Maybe.withDefault 0
+                            in
+                            if modBy 2 len == 1 then
+                                at (len // 2)
 
                             else
-                                -- Even number: average of two middle elements
-                                let
-                                    mid1 =
-                                        List.drop (len // 2 - 1) yCoords |> List.head |> Maybe.withDefault 0
+                                (at (len // 2 - 1) + at (len // 2)) / 2
 
-                                    mid2 =
-                                        List.drop (len // 2) yCoords |> List.head |> Maybe.withDefault 0
-                                in
-                                (mid1 + mid2) / 2
+                        -- The median row of each rank, but at least a row below
+                        -- the rank above: with uneven columns a lower rank's
+                        -- median can lie above a higher one's, which would swap
+                        -- the nodes of a column and move them again next time.
+                        rowOfRank =
+                            ranked
+                                |> List.foldl
+                                    (\( rank, _, y ) ->
+                                        Dict.update rank (Maybe.withDefault [] >> (::) y >> Just)
+                                    )
+                                    Dict.empty
+                                |> Dict.foldl
+                                    (\rank ys ( rows, above ) ->
+                                        let
+                                            row =
+                                                above
+                                                    |> Maybe.map ((+) nodeYOffset >> max (median ys))
+                                                    |> Maybe.withDefault (median ys)
+                                        in
+                                        ( Dict.insert rank row rows, Just row )
+                                    )
+                                    ( Dict.empty, Nothing )
+                                |> Tuple.first
 
-                        -- Move each selected node to the median y coordinate
-                        moveToMedianY sel net =
+                        moveToRow ( rank, sel, y ) net =
+                            let
+                                row =
+                                    Dict.get rank rowOfRank |> Maybe.withDefault y
+                            in
                             case sel of
                                 MSelectedAddress id ->
-                                    Network.updateAddress id (Node.setY medianY) net
+                                    Network.updateAddress id (Node.setY row) net
 
                                 MSelectedTx id ->
-                                    Network.updateTx id (Node.setY medianY) net
+                                    Network.updateTx id (Node.setY row) net
 
                         -- The aligned nodes stay put; whatever they now overlap
                         -- moves out of the way. Otherwise an unselected node in
@@ -3648,7 +3694,7 @@ updateByMsg uc msg model =
                                 |> Set.fromList
 
                         newNetwork =
-                            List.foldl moveToMedianY model.network selections
+                            List.foldl moveToRow model.network ranked
                                 |> Network.resolveOverlapsExcept Network.Spacious selectedIds
                     in
                     n { model | network = newNetwork, contextMenu = Nothing }
@@ -7068,6 +7114,8 @@ fromDeserialized uc deserialized model =
         , name = deserialized.name
         , unservedTxs = unservedTxs
       }
+        -- a .gs file stores no viewport: fit the view to the graph, wherever its nodes were saved
+        |> fitGraph uc
     , txsRequests
         ++ addressesRequests
         ++ relationRequests
@@ -8473,3 +8521,22 @@ as its root transfer `<hash>_I<root trace>`, is that leg (`ConversionEdge.isLegT
 isOutputLegOf : Api.Data.ExternalConversion -> Api.Data.Tx -> Bool
 isOutputLegOf conversion tx =
     ConversionEdge.isLegTx tx conversion.toNetwork conversion.toAssetTransfer
+
+
+{-| Puts the cursor in the annotation hovercard's label box, so opening the
+hovercard lets the user type straight away.
+
+It runs on every message of the annotation hovercard, not when the hovercard
+is opened: the hovercard stays `visibility: hidden` until it has measured
+itself (its own `getElement` round trips), and the browser silently ignores
+`focus()` on a hidden element, without `Dom.focus` failing. The message that
+carries the measurement is the one after which the box is visible. A window
+resize sends one too, which puts the cursor back in the box while the
+hovercard is open.
+
+-}
+focusAnnotationLabel : Effect
+focusAnnotationLabel =
+    Dom.focus "annotation-label-textbox"
+        |> Task.attempt (\_ -> NoOp)
+        |> CmdEffect
