@@ -3,7 +3,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
-## [Unreleased]
+## [26.12.0] - 2026-12-16
 
 ### Added
 - Filters on the Pathfinder graph, from the filter icon in the toolbar:
