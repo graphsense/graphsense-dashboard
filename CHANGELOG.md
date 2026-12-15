@@ -3,6 +3,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [26.12.2] - 2026-12-15
+
+### Changed
+- Graph filter, activity strip: a short case without folded pauses uses the whole width, so its first and last bar sit at the strip's ends, under their dates; bars are at most 24 px wide
+- The selection halo around an address is a little smaller, still outside the cluster ring
+
 ## [26.12.1] - 2026-12-15
 
 ### Fixed

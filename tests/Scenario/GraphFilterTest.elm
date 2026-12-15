@@ -698,6 +698,18 @@ suite =
                                 [ Query.find [ byTestId "gs-filter-strip-first" ] >> Query.has [ Selector.text "11 Jan 1970" ]
                                 , Query.find [ byTestId "gs-filter-strip-last" ] >> Query.has [ Selector.text "21 Jan 1970" ]
                                 ]
+                , test "a short case without folds uses the whole width: its first and last bar sit at the strip's ends" <|
+                    \_ ->
+                        -- days 10 to 13: four slots of 316 / 4 = 79 px, bars
+                        -- 24 px wide (the cap), the last one ending at 79 - 1
+                        transfersOn [ 10, 13 ]
+                            |> popover
+                            |> Query.findAll [ byTestId "gs-filter-strip-fill" ]
+                            |> Expect.all
+                                [ Query.count (Expect.equal 2)
+                                , Query.first >> Query.has [ Selector.style "left" "0px", Selector.style "width" "24px" ]
+                                , Query.index 1 >> Query.has [ Selector.style "left" "54px", Selector.style "width" "24px" ]
+                                ]
                 , test "a press beside the bars of a short case starts at the strip's first edge" <|
                     \_ ->
                         transfersOn [ 10, 12 ]
