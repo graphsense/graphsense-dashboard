@@ -153,6 +153,47 @@ rowsOf app =
         (Dict.map (\_ t -> Animation.getTo t.y) network.txs)
 
 
+{-| Selected addresses only, each at `( name, x, y )` in node units.
+-}
+selectedAt : List ( String, Float, Float ) -> App
+selectedAt nodes =
+    let
+        addresses =
+            List.map
+                (\( name, x, y ) ->
+                    let
+                        id =
+                            ( "btc", name )
+                    in
+                    ( id, Address.init id { x = x, y = y } )
+                )
+                nodes
+    in
+    App.init
+        |> App.mapModel
+            (\m ->
+                let
+                    network =
+                        m.network
+                in
+                { m
+                    | network = { network | addresses = Dict.fromList addresses }
+                    , selection = MultiSelect (List.map (Tuple.first >> MSelectedAddress) addresses)
+                }
+            )
+
+
+alignTwice : App -> { once : Dict Id Float, twice : Dict Id Float }
+alignTwice app =
+    let
+        once =
+            App.step UserClickedContextMenuAlignHorizontally app
+    in
+    { once = rowsOf once
+    , twice = rowsOf (App.step UserClickedContextMenuAlignHorizontally once)
+    }
+
+
 withTx : (Api.Data.TxUtxo -> Expectation) -> Expectation
 withTx f =
     case Json.Decode.decodeString Api.Data.txUtxoDecoder Fixture.txUtxo of
@@ -205,4 +246,25 @@ suite =
                     |> Dict.get bystander
                     |> Maybe.map .x
                     |> Expect.equal (Just (2 * nodeXOffset))
+        , test "keeps the order within a column when the columns are uneven" <|
+            \_ ->
+                -- column a has two nodes, column b one far below: the median
+                -- of the top rank (a0, b) lies below a1, the second rank
+                selectedAt [ ( "a0", 0, 0 ), ( "a1", 0, nodeYOffset ), ( "b", 2 * nodeXOffset, 4 * nodeYOffset ) ]
+                    |> App.step UserClickedContextMenuAlignHorizontally
+                    |> rowsOf
+                    |> (\rows -> Maybe.map2 (<) (Dict.get ( "btc", "a0" ) rows) (Dict.get ( "btc", "a1" ) rows))
+                    |> Expect.equal (Just True)
+        , test "aligning uneven columns twice is the same as aligning once" <|
+            \_ ->
+                selectedAt [ ( "a0", 0, 0 ), ( "a1", 0, nodeYOffset ), ( "b", 2 * nodeXOffset, 4 * nodeYOffset ) ]
+                    |> alignTwice
+                    |> (\{ once, twice } -> Expect.equalDicts once twice)
+        , test "treats nodes off the grid but horizontally overlapping as one column" <|
+            \_ ->
+                -- x 1.9 and 2.1 round to different grid columns, but are
+                -- closer than nodeXOffset, so the overlap pass sees a collision
+                selectedAt [ ( "p", 1.9, 0 ), ( "q", 2.1, nodeYOffset ) ]
+                    |> alignTwice
+                    |> (\{ once, twice } -> Expect.equalDicts once twice)
         ]

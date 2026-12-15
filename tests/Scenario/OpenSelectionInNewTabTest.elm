@@ -184,13 +184,17 @@ suite : Test
 suite =
     describe "open selection in new tab"
         [ describe "an account tx handed over without its source address"
-            [ test "is on the new graph with its destination" <|
+            [ test "is on the new graph with its destination, without the source" <|
                 \_ ->
+                    -- with the source on the graph, the old "both ends or
+                    -- nothing" edge would pass the edge tests below too
                     App.model handedOverWithoutSource
                         |> .network
-                        |> .txs
-                        |> Dict.size
-                        |> Expect.equal 4
+                        |> (\nw -> ( Dict.keys nw.txs, Dict.keys nw.addresses ))
+                        |> Expect.equal
+                            ( List.map (txHash >> eth) fanOut |> List.sort
+                            , List.map (destination >> eth) fanOut |> List.sort
+                            )
             , test "draws its edge to the destination" <|
                 \_ ->
                     handedOverWithoutSource

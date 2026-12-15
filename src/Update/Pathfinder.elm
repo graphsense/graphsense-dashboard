@@ -3419,12 +3419,16 @@ updateByMsg uc msg model =
                     n model
 
         BrowserGotBulkAddresses addresses ->
+            -- only a loaded graph asks for these (see fromDeserialized): its
+            -- addresses are on the graph already, where the file put them, so
+            -- keep the view the load fitted instead of panning to each one
             addresses
                 |> List.foldl
                     (\address mod ->
                         and (browserGotAddressData uc (Id.init address.currency address.address) Auto address) mod
                     )
                     (n model)
+                |> Tuple.mapFirst (s_transform model.transform)
 
         BrowserGotBulkTxs deserializing txs ->
             let
@@ -3604,22 +3608,19 @@ updateByMsg uc msg model =
                         -- them all on one row left the overlap pass to restack
                         -- each column below that row in id order, so a selection
                         -- whose rows already lined up moved down and got shuffled.
+                        -- "Same column" is the overlap pass's own test (closer
+                        -- than nodeXOffset), so nodes off the grid count too.
                         ranked =
                             selections
                                 |> List.filterMap position
                                 |> List.sortBy (\( _, _, y ) -> y)
                                 |> List.Extra.mapAccuml
-                                    (\seen ( sel, x, y ) ->
-                                        let
-                                            column =
-                                                round (x / nodeXOffset)
-
-                                            rank =
-                                                Dict.get column seen |> Maybe.withDefault 0
-                                        in
-                                        ( Dict.insert column (rank + 1) seen, ( rank, sel, y ) )
+                                    (\above ( sel, x, y ) ->
+                                        ( x :: above
+                                        , ( List.Extra.count (\ax -> abs (ax - x) < nodeXOffset) above, sel, y )
+                                        )
                                     )
-                                    Dict.empty
+                                    []
                                 |> Tuple.second
 
                         median ys =
@@ -3639,7 +3640,10 @@ updateByMsg uc msg model =
                             else
                                 (at (len // 2 - 1) + at (len // 2)) / 2
 
-                        -- The median row of each rank
+                        -- The median row of each rank, but at least a row below
+                        -- the rank above: with uneven columns a lower rank's
+                        -- median can lie above a higher one's, which would swap
+                        -- the nodes of a column and move them again next time.
                         rowOfRank =
                             ranked
                                 |> List.foldl
@@ -3647,7 +3651,18 @@ updateByMsg uc msg model =
                                         Dict.update rank (Maybe.withDefault [] >> (::) y >> Just)
                                     )
                                     Dict.empty
-                                |> Dict.map (\_ ys -> median ys)
+                                |> Dict.foldl
+                                    (\rank ys ( rows, above ) ->
+                                        let
+                                            row =
+                                                above
+                                                    |> Maybe.map ((+) nodeYOffset >> max (median ys))
+                                                    |> Maybe.withDefault (median ys)
+                                        in
+                                        ( Dict.insert rank row rows, Just row )
+                                    )
+                                    ( Dict.empty, Nothing )
+                                |> Tuple.first
 
                         moveToRow ( rank, sel, y ) net =
                             let

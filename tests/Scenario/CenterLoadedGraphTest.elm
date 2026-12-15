@@ -11,6 +11,11 @@ The txs of a file only join the graph when the bulk tx request answers, so the
 view must be fitted again then: a handed-over selection of txs alone is an
 empty graph until that response.
 
+The address data arrives in a bulk response of its own. Its addresses are
+already on the graph where the file put them, so it must not move the view:
+it used to pan to each address as if it had just been added, which left the
+graph off-center after the fit.
+
 -}
 
 import Api.Data
@@ -25,6 +30,7 @@ import Model exposing (Effect(..), Msg(..))
 import Model.Graph.Transform as Transform
 import Msg.Pathfinder
 import Number.Bounded as Bounded
+import RemoteData
 import Support.MainApp as App exposing (App)
 import Test exposing (Test, describe, test)
 
@@ -103,6 +109,13 @@ stats =
 -}
 respondTxs : App -> App
 respondTxs app =
+    App.steps (txsResponses app) app
+
+
+{-| The answers to the bulk tx requests among `app`'s effects.
+-}
+txsResponses : App -> List Msg
+txsResponses app =
     let
         response =
             Json.Decode.decodeString Api.Data.txDecoder Fixture.txUtxo
@@ -119,7 +132,48 @@ respondTxs app =
                     _ ->
                         Nothing
             )
-        |> List.foldl App.step app
+
+
+{-| The answers to the bulk address requests among `app`'s effects: the
+address fixture, once per requested address.
+-}
+addressesResponses : App -> List Msg
+addressesResponses app =
+    let
+        fixture =
+            Json.Decode.decodeString Api.Data.addressDecoder Fixture.address
+                |> Result.toMaybe
+    in
+    App.effects app
+        |> List.filterMap
+            (\eff ->
+                case eff of
+                    PathfinderEffect (Effect.Pathfinder.ApiEffect (Effect.Api.BulkGetAddressEffect { addresses } toMsg)) ->
+                        fixture
+                            |> Maybe.map
+                                (\a ->
+                                    addresses
+                                        |> List.map (\address -> { a | address = address })
+                                        |> toMsg
+                                        |> PathfinderMsg
+                                )
+
+                    _ ->
+                        Nothing
+            )
+
+
+{-| Loads the far-away graph with its tx and answers the requests the load
+fires, in the order `responses` puts them.
+-}
+loadAnswering : (App -> List Msg) -> App
+loadAnswering responses =
+    let
+        loaded =
+            ready
+                |> App.step (BrowserGotDeserializedGS (gs { addresses = True, tx = True }))
+    in
+    App.steps (responses loaded) loaded
 
 
 {-| Where the view is headed: a fit animates, so this is the transition's end.
@@ -149,6 +203,13 @@ txsOnGraph app =
     Dict.size (App.model app).pathfinder.network.txs
 
 
+addressesLoaded : App -> Int
+addressesLoaded app =
+    (App.model app).pathfinder.network.addresses
+        |> Dict.filter (\_ a -> RemoteData.isSuccess a.data)
+        |> Dict.size
+
+
 suite : Test
 suite =
     describe "a graph loaded through the deserialized port"
@@ -174,5 +235,33 @@ suite =
                     |> Expect.all
                         [ expectFitted
                         , txsOnGraph >> Expect.equal 1
+                        ]
+        , test "stays fitted once the address data has arrived after the txs" <|
+            \_ ->
+                loadAnswering (\app -> txsResponses app ++ addressesResponses app)
+                    |> Expect.all
+                        [ expectFitted
+                        , addressesLoaded >> Expect.equal 2
+                        ]
+        , test "stays fitted once the address data has arrived after the fit has settled" <|
+            \_ ->
+                -- the timing seen in the browser: the fit animation has ended
+                -- by the time the address data arrives
+                loadAnswering
+                    (\app ->
+                        txsResponses app
+                            ++ [ PathfinderMsg (Msg.Pathfinder.AnimationFrameDeltaForTransform 10000) ]
+                            ++ addressesResponses app
+                    )
+                    |> Expect.all
+                        [ expectFitted
+                        , addressesLoaded >> Expect.equal 2
+                        ]
+        , test "stays fitted once the address data has arrived before the txs" <|
+            \_ ->
+                loadAnswering (\app -> addressesResponses app ++ txsResponses app)
+                    |> Expect.all
+                        [ expectFitted
+                        , addressesLoaded >> Expect.equal 2
                         ]
         ]
