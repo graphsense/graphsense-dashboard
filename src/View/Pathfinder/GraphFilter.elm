@@ -686,7 +686,7 @@ foldWidth days =
 -}
 maxBarWidth : Float
 maxBarWidth =
-    24
+    12
 
 
 {-| Where a bar of `width` sits in its slot: a slot wider than the bar moves

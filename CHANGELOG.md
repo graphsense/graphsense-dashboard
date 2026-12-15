@@ -3,6 +3,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [26.12.3] - 2026-12-15
+
+### Changed
+- Graph filter, activity strip: bars in a short case without folded pauses are at most 12 px wide, as everywhere else on the strip (26.12.2: 24 px)
+
 ## [26.12.2] - 2026-12-15
 
 ### Changed
