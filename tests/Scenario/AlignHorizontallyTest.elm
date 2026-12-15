@@ -5,13 +5,22 @@ selection. The overlap pass that follows must move the nodes that were _not_
 selected out of the way, never the aligned ones -- otherwise an unselected node
 sitting in the same column just above the target row pushes the aligned node
 back off it, and the command looks like it did nothing for that node.
+
+Selected nodes that share a column cannot share a row. The k-th selected node
+from the top of each column is aligned with the k-th of every other column, so
+a selection whose rows already line up does not move at all.
+
 -}
 
 import Animation
+import Api.Data
 import Config.Pathfinder exposing (nodeXOffset, nodeYOffset)
-import Dict
-import Expect
+import Dict exposing (Dict)
+import Expect exposing (Expectation)
+import Fixtures.Api as Fixture
 import Init.Pathfinder.Address as Address
+import Init.Pathfinder.Tx as Tx
+import Json.Decode
 import Model.Pathfinder.Id exposing (Id)
 import Model.Pathfinder.Selection exposing (MultiSelectOptions(..), Selection(..))
 import Msg.Pathfinder exposing (Msg(..))
@@ -76,10 +85,111 @@ aligned =
     App.step UserClickedContextMenuAlignHorizontally graph
 
 
+{-| What the user had: four transactions in one column and their four
+receiving addresses in the next, each pair on its own row, all eight selected.
+The ids sort in the opposite order to the rows.
+-}
+pairsInRows : Api.Data.TxUtxo -> App
+pairsInRows txData =
+    let
+        rows =
+            List.range 0 3
+
+        name kind row =
+            kind ++ String.fromInt (3 - row)
+
+        addressAt row =
+            let
+                id =
+                    ( "btc", name "address" row )
+            in
+            ( id, Address.init id { x = 2 * nodeXOffset, y = toFloat row * nodeYOffset } )
+
+        txAt row =
+            let
+                tx =
+                    Tx.fromTxUtxoData row { txData | txHash = name "tx" row } { x = nodeXOffset, y = toFloat row * nodeYOffset }
+            in
+            ( tx.id, tx )
+
+        addresses =
+            List.map addressAt rows
+
+        txs =
+            List.map txAt rows
+    in
+    App.init
+        |> App.mapModel
+            (\m ->
+                let
+                    network =
+                        m.network
+                in
+                { m
+                    | network =
+                        { network
+                            | addresses = Dict.fromList addresses
+                            , txs = Dict.fromList txs
+                        }
+                    , selection =
+                        MultiSelect
+                            (List.map (Tuple.first >> MSelectedAddress) addresses
+                                ++ List.map (Tuple.first >> MSelectedTx) txs
+                            )
+                }
+            )
+
+
+{-| Every node's row, addresses and transactions alike.
+-}
+rowsOf : App -> Dict Id Float
+rowsOf app =
+    let
+        network =
+            App.model app |> .network
+    in
+    Dict.union
+        (Dict.map (\_ a -> Animation.getTo a.y) network.addresses)
+        (Dict.map (\_ t -> Animation.getTo t.y) network.txs)
+
+
+withTx : (Api.Data.TxUtxo -> Expectation) -> Expectation
+withTx f =
+    case Json.Decode.decodeString Api.Data.txUtxoDecoder Fixture.txUtxo of
+        Ok tx ->
+            f tx
+
+        Err error ->
+            Expect.fail ("the tx fixture did not decode: " ++ Json.Decode.errorToString error)
+
+
 suite : Test
 suite =
     describe "align horizontally"
-        [ test "puts both selected nodes on the median row" <|
+        [ test "leaves a selection whose rows already line up where it is" <|
+            \_ ->
+                withTx
+                    (\tx ->
+                        pairsInRows tx
+                            |> App.step UserClickedContextMenuAlignHorizontally
+                            |> rowsOf
+                            |> Expect.equalDicts (rowsOf (pairsInRows tx))
+                    )
+        , test "aligning twice is the same as aligning once" <|
+            \_ ->
+                withTx
+                    (\tx ->
+                        let
+                            once =
+                                pairsInRows tx
+                                    |> App.step UserClickedContextMenuAlignHorizontally
+                        in
+                        once
+                            |> App.step UserClickedContextMenuAlignHorizontally
+                            |> rowsOf
+                            |> Expect.equalDicts (rowsOf once)
+                    )
+        , test "puts both selected nodes on the median row" <|
             \_ ->
                 ( yOf left aligned, yOf right aligned )
                     |> Expect.equal ( Just (2 * nodeYOffset), Just (2 * nodeYOffset) )

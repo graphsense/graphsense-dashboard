@@ -3,6 +3,14 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [Unreleased]
+
+### Fixed
+- Annotate (toolbar, multi-selection toolbar, context menu) puts the cursor in the label box, so a label can be typed right away
+- Align horizontally no longer moves a selection whose rows already line up; nodes in the same column keep their order and each row is aligned on its own
+- An account transaction whose sender or receiver is not on the graph (e.g. after "Open in new tab" on a selection that leaves one out) still shows its edge to the address that is
+- A graph opened in a new tab ("Open in new tab", Ctrl/Cmd+D), from a .gs file or an import link is centered on screen once loaded, instead of showing wherever its nodes were saved
+
 ## [26.12.0] - 2026-12-15
 
 ### Added
