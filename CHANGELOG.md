@@ -3,7 +3,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
-## [Unreleased]
+## [26.12.1] - 2026-12-15
 
 ### Fixed
 - Annotate (toolbar, multi-selection toolbar, context menu) puts the cursor in the label box, so a label can be typed right away
