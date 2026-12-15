@@ -6,9 +6,7 @@
     "cluster",
     "clusters",
     "contract creation",
-    "download table as CSV",
     "export-dialog-unknown-filename",
-    "filter table",
     "filter-follow-utxo",
     "has tags",
     "iknaio Analytics Platform",
@@ -16,9 +14,7 @@
     "is an exchange",
     "loading references",
     "loading tags",
-    "more actions",
     "no matches",
-    "oK",
     "optional",
     "output Value",
     "perpetrator",
@@ -29,11 +25,9 @@
     "search on graph",
     "swap",
     "tag is invalid",
-    "tx hash",
     "url",
     "victim",
-    "warning",
-    "{0}/{1}"
+    "warning"
   ],
   "es": [
     "bridge TX",
@@ -41,9 +35,7 @@
     "cluster",
     "clusters",
     "contract creation",
-    "download table as CSV",
     "export-dialog-unknown-filename",
-    "filter table",
     "filter-follow-utxo",
     "has tags",
     "iknaio Analytics Platform",
@@ -51,9 +43,7 @@
     "is an exchange",
     "loading references",
     "loading tags",
-    "more actions",
     "no matches",
-    "oK",
     "optional",
     "output Value",
     "perpetrator",
@@ -64,11 +54,9 @@
     "search on graph",
     "swap",
     "tag is invalid",
-    "tx hash",
     "url",
     "victim",
-    "warning",
-    "{0}/{1}"
+    "warning"
   ],
   "it": [
     "bridge TX",
@@ -76,9 +64,7 @@
     "cluster",
     "clusters",
     "contract creation",
-    "download table as CSV",
     "export-dialog-unknown-filename",
-    "filter table",
     "filter-follow-utxo",
     "has tags",
     "iknaio Analytics Platform",
@@ -86,9 +72,7 @@
     "is an exchange",
     "loading references",
     "loading tags",
-    "more actions",
     "no matches",
-    "oK",
     "optional",
     "output Value",
     "perpetrator",
@@ -99,15 +83,12 @@
     "search on graph",
     "swap",
     "tag is invalid",
-    "tx hash",
     "url",
     "victim",
-    "warning",
-    "{0}/{1}"
+    "warning"
   ],
   "ro": [
     "iknaio Analytics Platform",
-    "oK",
     "perpetrator",
     "victim"
   ]

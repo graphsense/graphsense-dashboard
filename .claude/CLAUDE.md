@@ -159,6 +159,9 @@ Plugins live in `plugins/` (often symlinks to external repos). Each plugin can h
 
 Plugins hook into the app through `src/PluginInterface/` interfaces (View, Update, Effects, Routes).
 
+- A plugin needs a `lang/` directory (even with no strings yet): `tools/generate.js` reads it unconditionally and fails without it.
+- Address side-panel header buttons (`addressSidePanelHeaderWithPriority`) are sorted by priority, highest first; a negative priority puts a button last. They are hidden on lite networks unless the plugin sets `addressSidePanelHeaderOnLiteNetworks = True`.
+
 Plugin folders have their own Git repositories.
 
 ### Plugins vs. dead-code detection
@@ -238,7 +241,9 @@ still contains some, inherited from component names in the Figma file.
 
 ### i18n
 
-Translation files in `lang/*.yaml` (en, de, es, it). Plugin translations in `plugins/*/lang/`. Synchronized with `tools/harmonize_lang_files.py`.
+Translation files in `lang/*.yaml` (en, de, es, it, ro). Plugin translations in `plugins/*/lang/`. Synchronized with `tools/harmonize_lang_files.py`.
+
+`tools/check_lang.mjs` only sees direct `Locale.string` / `Locale.interpolated` calls. Text passed through a helper (a local `loc vc "..."` wrapper, or a record setter such as `Rs.s_text "..."` that a view translates later) is invisible to it: after adding UI text that way, grep for those calls and add the de/es/it/ro entries by hand. When editing lang files with a script, never read and write the same file in one expression (`open(p, 'w').write(open(p).read() ...)`): opening for writing truncates the file first and empties it.
 
 ## Testing
 
@@ -308,6 +313,11 @@ A spec example can also be incomplete: `stats` and `address_tag` omit fields a l
 
 `make check-lang` (part of `make test`) fails when a locale lost a key that `lang/en.yaml` or a `View.Locale` call still uses. Note that `en.yaml` is an *override* map, not a full key list — a lookup that misses falls back to the key itself, which is the English text. Known gaps are baselined in `lang/untranslated-baseline.json`; refresh with `node tools/check_lang.mjs --update-baseline`. The baseline also fails once a key in it gets translated, so it shrinks instead of rotting.
 
+Two more traps when adding translations (for what the check cannot see, see the lang notes above):
+
+- Lookups lowercase only the first character of a key (`normalize` in the script, `View.Locale.string` in the app), not the whole key: `"Under 1 EUR"` needs the entry `under 1 EUR`, and `under 1 eur` never matches.
+- The app reads the merged translations in `generated/public/lang/`, which `tools/generate.js` writes from core and plugin `lang/` files; `copy-public` leaves that directory alone. A running dev server therefore keeps the old texts after a lang edit: run `make plugin-gen` (forces the regeneration), then reload. To look at a locale in the browser, set Playwright's `locale` (e.g. `'de-DE'`).
+
 ### The browser layer (`e2e/`)
 
 ```bash
@@ -355,9 +365,33 @@ A round-trip test that compares an encoder against its own decoder passes even w
 - `vite.config.mjs` — Dev server on port 3000, public dir is `generated/public`
 - Elm packages cached in `elm_packages/` (via `ELM_HOME` override)
 
+## Git worktrees
+
+Linked plugins are relative symlinks (`plugins/<Name> -> ../../<plugin-repo>`), so a worktree only finds them when it is a sibling directory of the main checkout (e.g. `../graphsense-dashboard-<topic>`), not a nested one. A new worktree needs its own `.env` (copy it), its own `elm_packages/` and `node_modules/` (`npm install`, then a first `make` fetches the patched packages), and another vite port if a dev server already runs on 3000.
+
 ## Pre-commit Hooks
 
 Runs on commit: `make format`, `make lint`, `make test`. On push: `tools/set_version.sh` (writes version to `Version.elm`).
+
+### `src/Version.elm` must match the tag
+
+The version in the footer comes from `src/Version.elm`, and the bundle built
+from a tag shows whatever that file says *in the tagged commit*.
+`tools/set_version.sh` (pre-push hook `set-version`) stamps the nearest tag
+reachable from `HEAD`, so:
+
+- **Before creating a tag, commit `src/Version.elm` set to exactly that tag,
+  then tag that commit.** Tagging first and letting the hook catch up stamps
+  the *previous* tag into the build. This is what the `vX.Y.Z-<channel>.N`
+  commits on `test/uipush` and on release branches are for.
+- Check before pushing a tag: `git show <tag>:src/Version.elm` must print the
+  tag's own name.
+- If the hook rewrites `Version.elm` during a push, it fails the push ("Please
+  commit and try again"). Commit the stamped file and push again; do not skip
+  the hook.
+- On a feature branch, the nearest tag is the last one on its base (e.g.
+  `v26.11.0` while the test tags live on `test/uipush`), so the dev server and
+  feature builds show that. Expected; only tagged builds carry a newer version.
 
 ## Graph detail levels (semantic zoom)
 

@@ -339,7 +339,7 @@ popup-address-not-found-no-txs: there are no transactions associated with this a
 popup-address-not-found-typos: there are typos
 popup-address-not-found-mixed-case: upper and lower case are mixed; a bech32 address is written all lowercase or all uppercase
 token-transactions-of: token transactions of {0} ({1})
-actor: Actor
+actor: actor
 actor / Category: Actor / Category
 actors: Actors
 Recent searches: Recent searches
@@ -401,13 +401,12 @@ usage limit: Usage Limit
 color: Color
 screenshot: Screenshot
 open: Open
-infobox-auto-tracing-stops-at-service: Auto tracing stops at service addresses, as
-  asset flows typically cannot be traced through these services. This limitation occurs
-  because services often act as black boxes, mixing user funds. You can still manually
-  trace outgoing transactions using the tracing options available in the side panel.
+infobox-auto-tracing-stops-at-service: "{0} belongs to a service such as an exchange. Services pool their users' funds, so the graph cannot be expanded through them. You can still follow single transactions from the side panel."
+cannot expand service: "Cannot expand a service"
 copy address ID: Copy address ID
 copy transaction ID: Copy transaction ID
 auto trace limit: Auto trace limit
+infobox-auto-tracing-stops-at-mixer: "Auto tracing stops at {0}, a CoinJoin (mixing) transaction. A CoinJoin breaks the link between its inputs and outputs, so no single address on the other side can be named as the source or destination of the funds. You can still continue manually by picking an address from the transaction's inputs or outputs."
 infobox-no-suitable-adjacent-transaction: Could not find a suitable adjacent transaction
   for address {0}. This is likely because the funds are not yet spent.
 save file: Save file
@@ -562,6 +561,7 @@ unsupported-bridge-notice: "Note: Unsupported bridge transaction detected, targe
 unsupported-protocol-bridge-notice: "Note: Unsupported {2} bridge transaction detected, target {0} ({1})"
 unsupported-bridge-from-notice: "Note: Unsupported bridge transaction detected, source {2}, target {0} ({1})"
 unsupported-protocol-bridge-from-notice: "Note: Unsupported {2} bridge transaction detected, source {3}, target {0} ({1})"
+focus-time-order-hint: "Keep time order: a transfer counts only if it happened no earlier than the first focus funds could have reached its sender (for sources: no later than they could still leave its receiver). It shows whether the money could have flowed this way in time order, not whether it did: amounts are not compared."
 unsupported-bridge-token-hint: "An unsupported token is not in the token registry: no amount or value is shown, and its identity is not verified."
 cluster tags: Cluster-derived tags
 cluster tags list: Cluster-derived tags list

@@ -1,4 +1,4 @@
-module Model.Pathfinder exposing (Details(..), DraggingOffset, ExportImage(..), HavingTags(..), Hovered(..), ImageExport, Model, MultiAdd, coordsWithUnit, getHavingTags, getImageExport, getSelectedTxs, getSortedConceptsByWeight, getTagSummary, getVisibleTxs, graphId, isLiteNetwork, shownPointerTool, supports, unit)
+module Model.Pathfinder exposing (Details(..), DraggingOffset, ExportImage(..), HavingTags(..), Hovered(..), ImageExport, Model, MultiAdd, addsToSelection, coordsWithUnit, getHavingTags, getImageExport, getSelectedTxs, getSortedConceptsByWeight, getTagSummary, getVisibleTxs, graphId, isLiteNetwork, shownPointerTool, supports, unit)
 
 import Api.Data exposing (Actor, Cluster)
 import AssocList
@@ -20,12 +20,16 @@ import Model.Pathfinder.Colors exposing (ScopedColorAssignment)
 import Model.Pathfinder.ContextMenu exposing (ContextMenu)
 import Model.Pathfinder.ConversionDetails exposing (ConversionDetailsModel)
 import Model.Pathfinder.Deserialize exposing (DeserializedThing)
+import Model.Pathfinder.Focus as Focus
+import Model.Pathfinder.GraphFilter as GraphFilter
+import Model.Pathfinder.Highlighting exposing (Highlighting)
 import Model.Pathfinder.History.Entry as Entry
 import Model.Pathfinder.Id exposing (Id, TxsFilterId)
 import Model.Pathfinder.Network exposing (Network, NetworkConditions)
+import Model.Pathfinder.Overview as Overview
 import Model.Pathfinder.RelationDetails as RelationDetails
 import Model.Pathfinder.SearchBox as SearchBox
-import Model.Pathfinder.Selection exposing (MultiSelectOptions(..), Selection(..))
+import Model.Pathfinder.Selection exposing (MultiSelectOptions(..), Selection(..), SelectionList)
 import Model.Pathfinder.Tools exposing (PointerTool(..), ToolbarHovercardModel)
 import Model.Pathfinder.Tx as Tx exposing (Tx)
 import Model.Pathfinder.TxDetails as TxDetails
@@ -33,6 +37,7 @@ import Model.Search as Search
 import Msg.Pathfinder exposing (Msg)
 import RemoteData exposing (WebData)
 import Route.Pathfinder exposing (Route)
+import Table
 import Theme.Svg.GraphComponents as GraphComponents
 import Tuple
 import Util.Annotations exposing (AnnotationModel)
@@ -83,6 +88,20 @@ type alias Model =
     , hovered : Hovered
     , search : Search.Model
     , onGraphSearch : SearchBox.Model
+    , graphFilter : GraphFilter.Model
+
+    -- derived from onGraphSearch and graphFilter, see Model.Pathfinder.Highlighting
+    , highlighting : Highlighting
+
+    -- what `highlighting.filter` was computed from, see GraphFilter.inputs
+    , filterInputs : Maybe GraphFilter.Inputs
+
+    -- focus mode (F): view state like the filters, see Model.Pathfinder.Focus
+    , focus : Maybe Focus.Model
+
+    -- what `highlighting.focus` was computed from
+    , focusInputs : Maybe Focus.Inputs
+    , overview : Overview.Model
     , transform : Transform.Model Id
     , history : History.Model Entry.Model
     , details : Maybe Details
@@ -90,8 +109,11 @@ type alias Model =
     , networkCapabilities : NetworkCapabilities
     , pointerTool : PointerTool
     , modPressed : Bool
+    , shiftPressed : Bool -- Shift+click adds to the selection like Ctrl/Cmd+click
     , modKeyPressCount : Int -- see RuntimeModKeyHeld
     , showShortcutHints : Bool
+    , openSelectionLists : List SelectionList -- multi-selection panel lists shown
+    , selectedTxsSort : Maybe Table.State -- multi-selection panel tx list; Nothing: newest first
     , showModSelecting : Bool -- see shownPointerTool
     , isDirty : Bool
     , helpDropdownOpen : Bool
@@ -106,6 +128,10 @@ type alias Model =
     , txsFilters : AssocList.Dict TxsFilterId TransactionFilter.Settings
     , tooltip : Tooltip.Model TooltipType
     , multiAdd : Maybe MultiAdd
+
+    -- counts the graphs opened (a file, Restart), so an answer requested
+    -- for an earlier one is dropped (`Update.Pathfinder.browserGotRouteTx`)
+    , generation : Int
     }
 
 
@@ -212,6 +238,14 @@ shownPointerTool model =
 
     else
         model.pointerTool
+
+
+{-| Whether a click adds to the selection instead of replacing it: Ctrl/Cmd
+or Shift held. Users from other tools expect Shift, so both work.
+-}
+addsToSelection : Model -> Bool
+addsToSelection model =
+    model.modPressed || model.shiftPressed
 
 
 getSortedConceptsByWeight : Api.Data.TagSummary -> List String

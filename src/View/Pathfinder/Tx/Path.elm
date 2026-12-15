@@ -11,6 +11,7 @@ import Svg.Styled.Lazy as Svg
 import Theme.Colors as Colors
 import Theme.Svg.GraphComponents as GraphComponents
 import Util.Graph exposing (translate)
+import View.Pathfinder.Halo as Halo
 
 
 labelsSep : String
@@ -500,24 +501,11 @@ coloredPath c =
         ]
     <|
         if String.isEmpty c.label then
-            [ g
-                (if c.highlight then
-                    [ Svg.Styled.Attributes.filter "url(#dropShadowEdgeHighlight)" ]
-
-                 else
-                    []
-                )
+            [ g []
                 ((if c.highlight then
-                    [ path
-                        (if c.isOutgoing then
-                            GraphComponents.outputPathHighlightLine_details
-
-                         else
-                            GraphComponents.inputPathHighlightLine_details
-                        )
-                        False
-                    , hackyRect
-                    ]
+                    -- the selection halo, as on nodes (design review
+                    -- 2026-11-27), instead of the generated highlight line
+                    Halo.edge (strokeWidth + 3) p ++ [ hackyRect ]
 
                   else
                     []

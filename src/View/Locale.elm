@@ -27,6 +27,7 @@ module View.Locale exposing
     , timestampDateUniform
     , timestampNormal
     , timestampTimeUniform
+    , timestampWithFormat
     , title
     , titleCase
     , unknownCurrency

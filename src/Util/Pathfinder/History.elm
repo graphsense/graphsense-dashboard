@@ -70,10 +70,22 @@ shallPushHistory msg _ =
         UserClosedDetailsView ->
             False
 
+        UserToggledSelectionList _ ->
+            False
+
+        UserSortedSelectedTxs _ ->
+            False
+
         UserPressedModKey ->
             False
 
         UserReleasedModKey ->
+            False
+
+        UserPressedShiftKey ->
+            False
+
+        UserReleasedShiftKey ->
             False
 
         RuntimeModKeyHeld _ ->
@@ -83,6 +95,24 @@ shallPushHistory msg _ =
             False
 
         UserReleasedEscape ->
+            False
+
+        UserPressedFocusKey ->
+            False
+
+        UserClickedFocus ->
+            False
+
+        UserClickedToolbarFocus ->
+            False
+
+        UserClickedExitFocus ->
+            False
+
+        UserClickedClearAll ->
+            False
+
+        UserToggledFocusAfterArrival ->
             False
 
         UserPressedHotkey _ ->
@@ -305,6 +335,14 @@ shallPushHistory msg _ =
         OnGraphSearchMsg _ ->
             False
 
+        -- view state: filters are not part of undo/redo
+        GraphFilterMsg _ ->
+            False
+
+        -- moves the view only
+        OverviewMsg _ ->
+            False
+
         BrowserGotActor _ _ ->
             False
 
@@ -315,6 +353,9 @@ shallPushHistory msg _ =
             False
 
         BrowserGotTx _ _ ->
+            False
+
+        BrowserGotRouteTx _ _ _ _ _ ->
             False
 
         BrowserGotTxFlow _ _ _ ->

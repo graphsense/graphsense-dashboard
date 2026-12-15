@@ -14,6 +14,7 @@ import Util.Pathfinder.Shortcuts as Shortcuts
 import Util.View exposing (onClickWithStop, testId)
 import Util.View.Loadingspinner as Loadingspinner
 import View.Locale as Locale
+import View.Pathfinder.GraphFilter as GraphFilterView
 
 
 type alias Config =
@@ -22,10 +23,16 @@ type alias Config =
     , deleteDisabled : Bool
     , newDisabled : Bool
     , annotateDisabled : Bool
+
+    -- nothing selected and focus off
+    , focusDisabled : Bool
+    , focusActive : Bool
     , pointerTool : PointerTool
     , exportName : String
     , alignHorizontalDisabled : Bool
     , export : Bool
+    , activeFilters : Int
+    , filterOpen : Bool
     }
 
 
@@ -57,9 +64,12 @@ view vc config =
                    )
 
         highlightBackground pointer =
+            highlightBackgroundWhen (config.pointerTool == pointer)
+
+        highlightBackgroundWhen on =
             [ Css.important <|
                 Css.property "background-color" <|
-                    if config.pointerTool == pointer then
+                    if on then
                         Theme.Colors.toolbarHighlight
 
                     else
@@ -69,21 +79,11 @@ view vc config =
     in
     SettingsComponents.toolbarWithInstances
         (SettingsComponents.toolbarAttributes
-            |> Rs.s_iconsDelete
-                (iconsAttrWithHint "gs-toolbar-delete" "Delete" (Just Shortcuts.deleteSelection) config.deleteDisabled UserClickedToolbarDeleteIcon)
-            |> Rs.s_iconsAnnotate
-                (id (toolbarHovercardTypeToId Annotation)
-                    :: iconsAttr "gs-toolbar-annotate" "Annotate" config.annotateDisabled UserToggleAnnotationSettings
-                )
             |> Rs.s_iconsNewFile
                 (iconsAttr "gs-toolbar-new" "Restart" config.newDisabled UserClickedRestart)
             |> Rs.s_iconsSelectionTool
                 (css (highlightBackground Select)
                     :: iconsAttr "gs-toolbar-select" "selection Tool" False UserClickedSelectionTool
-                )
-            |> Rs.s_iconsDisplayConfiguration
-                (id (toolbarHovercardTypeToId Settings)
-                    :: iconsAttr "gs-toolbar-display-settings" "Display settings" False (ChangedDisplaySettingsMsg UserClickedToggleDisplaySettings)
                 )
             |> Rs.s_iconsCenterGraph
                 (iconsAttr "gs-toolbar-center" "center graph" False UserClickedFitGraph)
@@ -116,6 +116,62 @@ view vc config =
                         ]
          in
          SettingsComponents.toolbarInstances
+            |> Rs.s_iconsAnnotate
+                (Just
+                    (Icons.iconsAnnotateWithAttributes
+                        (Icons.iconsAnnotateAttributes
+                            |> Rs.s_root
+                                (id (toolbarHovercardTypeToId Annotation)
+                                    :: iconsAttr "gs-toolbar-annotate" "Annotate" config.annotateDisabled UserToggleAnnotationSettings
+                                )
+                            |> Rs.s_highlight [ css [ Css.property "fill" Theme.Colors.greyBlue500 |> Css.important ] ]
+                        )
+                        {}
+                    )
+                )
+            |> Rs.s_iconsDelete
+                (Just
+                    (Icons.iconsDeleteWithAttributes
+                        (Icons.iconsDeleteAttributes
+                            |> Rs.s_root
+                                (iconsAttrWithHint "gs-toolbar-delete" "Delete" (Just Shortcuts.deleteSelection) config.deleteDisabled UserClickedToolbarDeleteIcon)
+                            |> Rs.s_trash [ css [ Css.property "fill" Theme.Colors.greyBlue500 |> Css.important ] ]
+                        )
+                        {}
+                    )
+                )
+            |> Rs.s_iconsFocus
+                (Just
+                    (div
+                        (css (highlightBackgroundWhen config.focusActive)
+                            :: iconsAttrWithHint "gs-toolbar-focus" "Focus" (Just Shortcuts.focus) config.focusDisabled UserClickedToolbarFocus
+                        )
+                        [ Icons.iconsFocusWithAttributes
+                            (Icons.iconsFocusAttributes
+                                |> Rs.s_corners [ css [ Css.property "fill" Theme.Colors.greyBlue500 |> Css.important ] ]
+                                |> Rs.s_center [ css [ Css.property "fill" Theme.Colors.greyBlue500 |> Css.important ] ]
+                            )
+                            {}
+                        ]
+                    )
+                )
+            |> Rs.s_iconsGraphFilter
+                (Just (GraphFilterView.toolbarButton vc { activeFilters = config.activeFilters, open = config.filterOpen }))
+            |> Rs.s_iconsDisplayConfiguration
+                (Just
+                    (Icons.iconsDisplayConfigurationWithAttributes
+                        (Icons.iconsDisplayConfigurationAttributes
+                            |> Rs.s_root
+                                (id (toolbarHovercardTypeToId Settings)
+                                    :: iconsAttr "gs-toolbar-display-settings" "Display settings" False (ChangedDisplaySettingsMsg UserClickedToggleDisplaySettings)
+                                )
+                            -- the icon's own fill is the sidebar's near
+                            -- black; the toolbar draws its icons grey
+                            |> Rs.s_combinedShape [ css [ Css.property "fill" Theme.Colors.greyBlue500 |> Css.important ] ]
+                        )
+                        {}
+                    )
+                )
             |> Rs.s_iconsExport
                 (if config.export then
                     Just ls
@@ -124,16 +180,7 @@ view vc config =
                     Nothing
                 )
         )
-        { iconsRedo =
-            { variant =
-                Icons.iconsRedoWithAttributes
-                    (Icons.iconsRedoAttributes
-                        |> Rs.s_root
-                            (iconsAttrWithHint "gs-toolbar-redo" "Redo" (Just Shortcuts.redo) config.redoDisabled UserClickedRedo)
-                    )
-                    { root = { state = Icons.IconsRedoStateActive } }
-            }
-        , iconsUndo =
+        { iconsUndo =
             { variant =
                 Icons.iconsUndoWithAttributes
                     (Icons.iconsUndoAttributes
@@ -142,5 +189,19 @@ view vc config =
                     )
                     { root = { state = Icons.IconsUndoStateActive } }
             }
-        , root = { highlightVisible = False }
+        , iconsRedo =
+            { variant =
+                Icons.iconsRedoWithAttributes
+                    (Icons.iconsRedoAttributes
+                        |> Rs.s_root
+                            (iconsAttrWithHint "gs-toolbar-redo" "Redo" (Just Shortcuts.redo) config.redoDisabled UserClickedRedo)
+                    )
+                    { root = { state = Icons.IconsRedoStateActive } }
+            }
+
+        -- the filter button comes whole through the iconsGraphFilter slot;
+        -- these only feed the generated default, which is never drawn
+        , countBadge = { count = String.fromInt config.activeFilters }
+        , iconsGraphFilter = { badgeVisible = config.activeFilters > 0 }
+        , root = { highlightVisible = False, graphFilterVisible = True }
         }

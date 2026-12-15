@@ -105,3 +105,25 @@ test.describe('user settings', () => {
     expect(before).toBeGreaterThanOrEqual(0)
   })
 })
+
+test.describe('uncaught errors', () => {
+  const raise = (page: import('@playwright/test').Page, message: string) =>
+    page.evaluate((m) => window.dispatchEvent(new ErrorEvent('error', { message: m })), message)
+
+  test('the benign ResizeObserver loop warning does not become an error toast', async ({ app }) => {
+    await app.goto('/pathfinder')
+    await waitForPathfinder(app)
+
+    await raise(app, 'ResizeObserver loop completed with undelivered notifications.')
+    await raise(app, 'ResizeObserver loop limit exceeded')
+    // A real error afterwards: it must still be shown, and since notifications
+    // are shown one at a time in order, a toast for either warning above would
+    // be the one on screen instead of this.
+    await raise(app, 'e2e probe error')
+
+    const toast = app.getByTestId('gs-notification')
+    await expect(toast).toBeVisible()
+    await expect(toast).toContainText('e2e probe error')
+    await expect(toast).not.toContainText('ResizeObserver')
+  })
+})

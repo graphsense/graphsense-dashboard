@@ -151,7 +151,7 @@ fetchTransactionsWithPathfinderMsg msg txs addressId sorting pagesize nextpage =
                                     else
                                         txs.order
                                 )
-                    , tokenCurrency = TransactionFilter.getSelectedAsset filter
+                    , tokenCurrency = TransactionFilter.getTokenCurrency filter
                     , minDate = TransactionFilter.getDateRange filter |> Maybe.andThen first
                     , maxDate = TransactionFilter.getDateRange filter |> Maybe.andThen second
                     }

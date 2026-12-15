@@ -58,6 +58,7 @@ year: anno
 years: anni
 month: mese
 months: mesi
+weeks: settimane
 day: giorno
 days: giorni
 hour: ora
@@ -395,6 +396,7 @@ open: Aperto
 copy address ID: Copia indirizzo ID
 copy transaction ID: Copia dell'ID della transazione
 auto trace limit: Limite di tracciamento automatico
+infobox-auto-tracing-stops-at-mixer: "Il tracciamento automatico si interrompe a {0}, una transazione CoinJoin (mixing). Un CoinJoin interrompe il legame tra input e output, quindi nessun singolo indirizzo dall'altro lato può essere indicato come origine o destinazione dei fondi. È comunque possibile proseguire manualmente scegliendo un indirizzo tra gli input o gli output della transazione."
 infobox-no-suitable-adjacent-transaction: Impossibile trovare una transazione adiacente
   adeguata per l'indirizzo {0}. Questo probabilmente perché i fondi non sono ancora
   stati spesi.
@@ -565,12 +567,8 @@ total-received-assets-of-address: totale delle risorse ricevute dell'indirizzo {
 final-balance-assets-of-address: saldo finale delle risorse dell'indirizzo {0} ({1})
 popup-address-not-found-no-txs: non ci sono transazioni associate a questo indirizzo
   e quindi non è stato trovato sulla blockchain
-infobox-auto-tracing-stops-at-service: Il tracciamento automatico si interrompe agli
-  indirizzi di servizio, poiché i flussi di risorse in genere non possono essere tracciati
-  attraverso questi servizi. Questa limitazione si verifica perché i servizi spesso
-  agiscono come scatole nere, mescolando i fondi degli utenti. È comunque possibile
-  tracciare manualmente le transazioni in uscita utilizzando le opzioni di tracciamento
-  disponibili nel pannello laterale.
+infobox-auto-tracing-stops-at-service: "{0} appartiene a un servizio come un exchange. I servizi raggruppano i fondi dei loro utenti, quindi il grafo non può essere espanso attraverso di essi. È comunque possibile seguire singole transazioni dal pannello laterale."
+cannot expand service: "Impossibile espandere un servizio"
 tags list: elenco tag
 x-per-y: '{0} per {1}'
 request limit exceeded: limite di richieste superato
@@ -686,3 +684,87 @@ off: "Disattivo"
 system: "Sistema"
 light: "Chiaro"
 dark: "Scuro"
+# on-graph filters
+"Close": "Chiudi"
+"Dust and gas top-ups, under {0}": "Polvere e ricariche di gas, sotto {0}"
+"Filters": "Filtri"
+"Hide tiny transfers": "Nascondi trasferimenti minimi"
+"Hide transfers under": "Nascondi trasferimenti sotto"
+"No transfers on the graph yet": "Ancora nessun trasferimento nel grafo"
+"Only {0} on the graph": "Solo {0} nel grafo"
+"none": "nessuno"
+"Remove this filter": "Rimuovi questo filtro"
+"Grey out instead of hiding": "Mostra in grigio invece di nascondere"
+"tiny transfers (< {0})": "trasferimenti minimi (< {0})"
+"{0} transfers under {1} hidden": "{0} trasferimenti sotto {1} nascosti"
+"A swap stays on the graph as long as one of its two assets is shown.": "Uno swap resta sul grafo finché uno dei suoi due asset è mostrato."
+"At least one asset stays shown": "Almeno un asset resta visibile"
+"No transfers": "Nessun trasferimento"
+"1 transfer": "1 trasferimento"
+"{0} transfers": "{0} trasferimenti"
+"Change limit": "Cambia limite"
+"Clear all": "Rimuovi tutti"
+"Hiding": "Nascosti"
+"Filters on · {0} edges hidden": "Filtri attivi · {0} archi nascosti"
+"Filters on · {0} edges greyed out": "Filtri attivi · {0} archi in grigio"
+"Filters on · 1 edge hidden": "Filtri attivi · 1 arco nascosto"
+"Filters on · 1 edge greyed out": "Filtri attivi · 1 arco in grigio"
+"click a day": "clicca un giorno"
+"drag to pick a period": "trascina per scegliere un periodo"
+"click to clear": "clicca per cancellare"
+"The time filter works in the transaction view": "Il filtro temporale funziona nella vista delle transazioni"
+"Any time": "Qualsiasi data"
+"One day": "Un giorno"
+"Overview": "Panoramica"
+"Hide overview": "Nascondi panoramica"
+"Show overview": "Mostra panoramica"
+"1 new transaction is hidden": "1 nuova transazione è nascosta"
+"{0} new transactions are hidden": "{0} nuove transazioni sono nascoste"
+"Check the time filter.": "Controlli il filtro temporale."
+"Check the value filter.": "Controlli il filtro del valore."
+"Check the asset filter.": "Controlli il filtro degli asset."
+"Check your filters.": "Controlli i filtri."
+"{0} selected": "{0} selezionati"
+"On this graph": "In questo grafo"
+"Transactions between the two": "Transazioni tra i due"
+"Clear selection": "Annulla selezione"
+"{0} addresses": "{0} indirizzi"
+"{0} transactions": "{0} transazioni"
+"Counts only the transfers shown on the graph": "Conta solo i trasferimenti sul grafo"
+"after filters": "dopo i filtri"
+"Into the selection": "Verso la selezione"
+"From addresses that are not selected": "Da indirizzi non selezionati"
+"Out of the selection": "Dalla selezione"
+"To addresses that are not selected": "Verso indirizzi non selezionati"
+"Within the selection": "All'interno della selezione"
+"Between the selected addresses": "Tra gli indirizzi selezionati"
+"Every transfer of these addresses, also those not on the graph": "Tutti i trasferimenti di questi indirizzi, anche quelli non sul grafo"
+"Full history": "Storico completo"
+"Received": "Ricevuto"
+"Sent": "Inviato"
+"Balance now": "Saldo attuale"
+"Selected addresses": "Indirizzi selezionati"
+"Total value": "Valore totale"
+"When": "Quando"
+"Selected transactions": "Transazioni selezionate"
+"Tx hash": "Hash tx"
+"1 address": "1 indirizzo"
+"1 transaction": "1 transazione"
+"1 cluster": "1 cluster"
+"{0} clusters": "{0} cluster"
+"drag to move this end": "Trascina per spostare questo estremo"
+"keep time order": "mantieni ordine temporale"
+focus-time-order-hint: "Mantieni ordine temporale: un trasferimento conta solo se è avvenuto non prima che i primi fondi del focus potessero raggiungere il suo mittente (per le origini: non dopo che potessero ancora lasciare il suo destinatario). Mostra se il denaro poteva fluire così in ordine temporale, non se lo ha fatto: gli importi non vengono confrontati."
+"focus": "Focus"
+"leave focus": "Esci dal focus"
+"Focus on address": "Focus sull'indirizzo"
+"Focus on transaction": "Focus sulla transazione"
+"Focus on selection": "Focus sulla selezione"
+"1 source": "1 origine"
+"{0} sources": "{0} origini"
+"1 destination": "1 destinazione"
+"{0} destinations": "{0} destinazioni"
+"paths from {0} to {1}": "percorsi da {0} a {1}"
+"no flow between {0} and {1}": "nessun flusso tra {0} e {1}"
+"clear": "Rimuovi"
+"focus on the selection": "Focus sulla selezione"

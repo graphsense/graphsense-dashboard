@@ -1,4 +1,4 @@
-module Sub.Pathfinder exposing (modLiftedDecoder, subscriptions)
+module Sub.Pathfinder exposing (modLiftedDecoder, shiftLiftedDecoder, subscriptions)
 
 import Browser.Events
 import Components.Tooltip as Tooltip
@@ -11,6 +11,7 @@ import Model.Pathfinder exposing (Details(..), Model)
 import Msg.ExportDialog exposing (Msg(..))
 import Msg.Pathfinder exposing (Msg(..))
 import Msg.Pathfinder.AddressDetails
+import Msg.Pathfinder.GraphFilter as GraphFilterMsg
 import Msg.Pathfinder.RelationDetails
 import Msg.Pathfinder.TxDetails
 import Ports
@@ -80,6 +81,9 @@ toKeyDown { key, modHeld, repeat } =
         "Meta" ->
             Decode.succeed UserPressedModKey
 
+        "Shift" ->
+            Decode.succeed UserPressedShiftKey
+
         "ArrowLeft" ->
             UserPressedArrowKey Incoming |> onlyFireOutsideOfTextInput
 
@@ -91,6 +95,17 @@ toKeyDown { key, modHeld, repeat } =
 
         "ArrowDown" ->
             UserPressedArrowKeyDown |> onlyFireOutsideOfTextInput
+
+        "f" ->
+            -- Ctrl/Cmd+F: find on graph; plain F: focus on the selection
+            if repeat then
+                Decode.fail "not handled"
+
+            else if modHeld then
+                UserPressedHotkey key |> Decode.succeed
+
+            else
+                UserPressedFocusKey |> onlyFireOutsideOfTextInput
 
         _ ->
             if not modHeld || repeat then
@@ -140,6 +155,10 @@ toKeyUp { key } =
             UserReleasedModKey
                 |> Decode.succeed
 
+        "Shift" ->
+            UserReleasedShiftKey
+                |> Decode.succeed
+
         "Backspace" ->
             UserReleasedDeleteKey |> onlyFireOutsideOfTextInput
 
@@ -175,6 +194,21 @@ modLiftedDecoder =
             )
 
 
+{-| Like `modLiftedDecoder`, for Shift (Shift+click multi-select).
+-}
+shiftLiftedDecoder : Decode.Decoder Msg
+shiftLiftedDecoder =
+    Decode.field "shiftKey" Decode.bool
+        |> Decode.andThen
+            (\held ->
+                if held then
+                    Decode.fail "still held"
+
+                else
+                    Decode.succeed UserReleasedShiftKey
+            )
+
+
 subscriptions : Model -> Sub Msg
 subscriptions model =
     [ case ( model.dragging, model.draggingAggEdgeLabel, model.draggingConversionNode ) of
@@ -183,6 +217,21 @@ subscriptions model =
 
         _ ->
             Browser.Events.onMouseUp (Decode.succeed UserReleasesMouseButton)
+    , if model.graphFilter.stripDrag == Nothing then
+        Sub.none
+
+      else
+        -- a drag on the activity strip ends wherever the button comes up;
+        -- a release on a bar stops there and never gets here
+        Sub.batch
+            [ Browser.Events.onMouseUp (Decode.succeed (GraphFilterMsg GraphFilterMsg.UserReleasedStrip))
+
+            -- the drag follows the pointer anywhere on the page, by x
+            , Browser.Events.onMouseMove
+                (Decode.field "clientX" Decode.float
+                    |> Decode.map (GraphFilterMsg.UserMovedStripPointer >> GraphFilterMsg)
+                )
+            ]
     , Transform.subscriptions AnimationFrameDeltaForTransform model.transform
 
     -- All shortcuts are handled here; for those with a browser default (Ctrl+F,
@@ -191,6 +240,16 @@ subscriptions model =
     , Browser.Events.onKeyUp (keyDecoder toKeyUp)
     , Browser.Events.onVisibilityChange (\_ -> UserReleasedModKey)
     , Ports.windowBlurred (\_ -> UserReleasedModKey)
+    , if model.shiftPressed then
+        Sub.batch
+            [ Browser.Events.onVisibilityChange (\_ -> UserReleasedShiftKey)
+            , Ports.windowBlurred (\_ -> UserReleasedShiftKey)
+            , Browser.Events.onMouseMove shiftLiftedDecoder
+            , Browser.Events.onMouseDown shiftLiftedDecoder
+            ]
+
+      else
+        Sub.none
     , if model.modPressed then
         Sub.batch
             [ Browser.Events.onMouseMove modLiftedDecoder

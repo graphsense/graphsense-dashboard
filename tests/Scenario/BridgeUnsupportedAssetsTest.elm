@@ -112,6 +112,8 @@ emptyRow =
     , protocol = Nothing
     , protocolApp = Nothing
     , transferId = Nothing
+    , fromRoute = Nothing
+    , toRoute = Nothing
     }
 
 
