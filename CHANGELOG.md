@@ -14,6 +14,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Legend: a direct transfer goes "from one address to another", no longer "from one wallet"
 - Messages when the lite networks do not answer say "Lite networks", like the settings (before "Lite blockchains")
 
+### Fixed
+- Menu: the "Statistics" label is centred in every language
+
 ## [26.12.3] - 2026-12-15
 
 ### Changed

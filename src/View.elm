@@ -207,9 +207,15 @@ sidebar vc model =
             Nb.textItremWithAttributes
                 (Nb.textItremAttributes
                     |> Rs.s_statistics
-                        [ Css.hover Nb.textItremStateSelectedStatistics_details.styles
-                            |> List.singleton
-                            |> css
+                        [ css
+                            [ Css.hover Nb.textItremStateSelectedStatistics_details.styles
+
+                            -- the box has the width of the English word:
+                            -- a longer one is centred over it
+                            , Css.displayFlex
+                            , Css.justifyContent Css.center
+                            , Css.whiteSpace Css.noWrap
+                            ]
                         ]
                 )
                 { root =
