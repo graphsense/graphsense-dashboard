@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+- French: translations, date and number formats
+
 ### Changed
 - Path links mark the two ends neutrally: `SA_` (source) and `DA_` (destination); links with the former `VA_` / `PA_` still open. The annotations on the graph say "Source address" / "Destination address"
 - Plugin API: `Route.Pathfinder.SourceAddress` / `DestinationAddress` replace `VictimAddress` / `PerpetratorAddress`

@@ -241,9 +241,9 @@ still contains some, inherited from component names in the Figma file.
 
 ### i18n
 
-Translation files in `lang/*.yaml` (en, de, es, it, ro). Plugin translations in `plugins/*/lang/`. Synchronized with `tools/harmonize_lang_files.py`.
+Translation files in `lang/*.yaml` (en, de, es, fr, it, ro). Plugin translations in `plugins/*/lang/`. Synchronized with `tools/harmonize_lang_files.py`.
 
-`tools/check_lang.mjs` only sees direct `Locale.string` / `Locale.interpolated` calls. Text passed through a helper (a local `loc vc "..."` wrapper, or a record setter such as `Rs.s_text "..."` that a view translates later) is invisible to it: after adding UI text that way, grep for those calls and add the de/es/it/ro entries by hand. When editing lang files with a script, never read and write the same file in one expression (`open(p, 'w').write(open(p).read() ...)`): opening for writing truncates the file first and empties it.
+`tools/check_lang.mjs` only sees direct `Locale.string` / `Locale.interpolated` calls. Text passed through a helper (a local `loc vc "..."` wrapper, or a record setter such as `Rs.s_text "..."` that a view translates later) is invisible to it: after adding UI text that way, grep for those calls and add the de/es/fr/it/ro entries by hand. When editing lang files with a script, never read and write the same file in one expression (`open(p, 'w').write(open(p).read() ...)`): opening for writing truncates the file first and empties it.
 
 ## Testing
 

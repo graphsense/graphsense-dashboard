@@ -47,6 +47,7 @@ import Html.Styled.Attributes exposing (css)
 import Http
 import List.Extra exposing (find)
 import Locale.Durations
+import Locale.French
 import Markdown
 import Model.Currency exposing (..)
 import Model.Locale exposing (..)
@@ -307,8 +308,12 @@ time model =
 
 
 timestampWithFormat : String -> Model -> Posix -> String
-timestampWithFormat format { timeLang, zone } =
-    DateFormat.formatI18n timeLang format zone
+timestampWithFormat format { locale, timeLang, zone } =
+    if locale == "fr" then
+        Locale.French.formatDate format zone
+
+    else
+        DateFormat.formatI18n timeLang format zone
 
 
 percentage : Model -> Float -> String

@@ -11,6 +11,7 @@ locales : List ( String, String )
 locales =
     [ ( "de", "Deutsch" )
     , ( "en", "English" )
+    , ( "fr", "Français" )
     , ( "it", "Italiano" )
     , ( "es", "Español" )
     , ( "ro", "Română" )

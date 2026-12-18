@@ -56,6 +56,11 @@ de =
     localeModel "de"
 
 
+fr : Model
+fr =
+    localeModel "fr"
+
+
 {-| USDT with 6 decimals on ethereum, so the token path is covered next to the
 built-in fixpoint factors (eth 1e18, btc 1e8).
 -}
@@ -287,6 +292,13 @@ suite =
                 \_ -> Locale.int en 1234567 |> Expect.equal "1,234,567"
             , test "int groups thousands the german way" <|
                 \_ -> Locale.int de 1234567 |> Expect.equal "1.234.567"
+            , test "int groups thousands the french way, with a space that does not wrap" <|
+                \_ -> Locale.int fr 1234567 |> Expect.equal "1\u{00A0}234\u{00A0}567"
+            , test "french abbreviates a billion as a milliard" <|
+                \_ ->
+                    [ 1234, 1234567, 1234567890 ]
+                        |> List.map (Locale.int (magnitude fr))
+                        |> Expect.equal [ "1k", "1M", "1Md" ]
             , test "int abbreviates in magnitude mode" <|
                 \_ -> Locale.int (magnitude en) 1234567 |> Expect.equal "1m"
             , test "intWithoutValueDetailFormatting ignores the value detail" <|
@@ -317,6 +329,17 @@ suite =
                     , Locale.timestampDateUniform de (Time.millisToPosix 1703462400000)
                     )
                         |> Expect.equal ( "Dec 25, 2023", "Dez 25, 2023" )
+            , test "french tells June from July" <|
+                \_ ->
+                    [ 1718000000000, 1720600000000 ]
+                        |> List.map (Time.millisToPosix >> Locale.timestampDateUniform fr)
+                        |> Expect.equal [ "juin 10, 2024", "juil. 10, 2024" ]
+            , test "french month names are lowercase in the translated format" <|
+                \_ ->
+                    fr
+                        |> s_mapping (Settled (Dict.fromList [ ( "date-format", "dd MMMM yyyy HH:mm" ) ]))
+                        |> (\model -> Locale.date model (Time.millisToPosix 1703462400000))
+                        |> Expect.equal "25 décembre 2023 00:00"
             , test "the translated date format is used when one is loaded" <|
                 \_ ->
                     en
