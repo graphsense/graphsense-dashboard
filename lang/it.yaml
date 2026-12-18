@@ -428,7 +428,7 @@ you are here: Sei qui
 no known identity: Nessuna identità nota.
 unlabeled address: Indirizzo non etichettato
 unlabeled transaction: Transazione non etichettata
-hint-direct-transfer-of-asset: Un trasferimento diretto di un asset da un portafoglio
+hint-direct-transfer-of-asset: Un trasferimento diretto di un asset da un indirizzo
   a un altro.
 hint-simplified-address: Un percorso semplificato che combina tutti i trasferimenti
   sottostanti di uno swap.

@@ -3,6 +3,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [Unreleased]
+
+### Changed
+- Legend: a direct transfer goes "from one address to another", no longer "from one wallet"
+
 ## [26.12.3] - 2026-12-15
 
 ### Changed

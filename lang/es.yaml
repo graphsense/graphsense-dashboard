@@ -463,7 +463,7 @@ you are here: Usted está aquí
 no known identity: Sin identidad conocida.
 unlabeled address: Dirección sin etiquetar
 unlabeled transaction: Transacción sin etiquetar
-hint-direct-transfer-of-asset: Una transferencia directa de un activo de una cartera
+hint-direct-transfer-of-asset: Una transferencia directa de un activo de una dirección
   a otra.
 hint-simplified-address: Una ruta simplificada que combina todas las transferencias
   subyacentes de un intercambio.

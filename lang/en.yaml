@@ -443,7 +443,7 @@ you are here: You Are Here
 no known identity: No known identity.
 unlabeled address: Unlabeled Address
 unlabeled transaction: Unlabeled Transaction
-hint-direct-transfer-of-asset: A direct transfer of an asset from one wallet to another.
+hint-direct-transfer-of-asset: A direct transfer of an asset from one address to another.
 hint-simplified-address: A simplified path that combines all of a swaps's underlying
   transfers.
 hint-swap-bridge: Swap/Bridge Transaction

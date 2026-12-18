@@ -453,7 +453,7 @@ you are here: Sunteți aici
 no known identity: Nicio identitate cunoscută.
 unlabeled address: Adresă neetichetată
 unlabeled transaction: Tranzacție neetichetată
-hint-direct-transfer-of-asset: Un transfer direct al unui activ de la un portofel la altul.
+hint-direct-transfer-of-asset: Un transfer direct al unui activ de la o adresă la alta.
 hint-simplified-address: Un traseu simplificat care combină toate transferurile subiacente
   ale unui swap.
 hint-swap-bridge: Tranzacție Swap/Bridge
