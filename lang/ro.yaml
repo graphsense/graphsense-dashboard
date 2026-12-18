@@ -786,3 +786,5 @@ focus-time-order-hint: "Păstrează ordinea cronologică: un transfer contează 
 "no flow between {0} and {1}": "niciun flux între {0} și {1}"
 "clear": "Elimină"
 "focus on the selection": "Focalizare pe selecție"
+source address: "adresă sursă"
+destination address: "adresă de destinație"

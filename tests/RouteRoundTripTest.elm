@@ -100,8 +100,8 @@ hop =
     Fuzz.oneOf
         [ Fuzz.map2 Pathfinder.AddressHop
             (Fuzz.oneOfValues
-                [ Pathfinder.VictimAddress
-                , Pathfinder.PerpetratorAddress
+                [ Pathfinder.SourceAddress
+                , Pathfinder.DestinationAddress
                 , Pathfinder.NormalAddress
                 ]
             )
@@ -191,6 +191,22 @@ suite =
                         |> parse
                         |> Expect.equal Nothing
             ]
+        , test "path links with the former prefixes VA_ and PA_ still open" <|
+            \_ ->
+                parse "/pathfinder/btc/path/VA_a,T_t,PA_b"
+                    |> Expect.equal (parse "/pathfinder/btc/path/SA_a,T_t,DA_b")
+        , test "the ends of a path link are the source and the destination" <|
+            \_ ->
+                parse "/pathfinder/btc/path/SA_a,T_t,DA_b"
+                    |> Expect.equal
+                        (Pathfinder.pathRoute "btc"
+                            [ Pathfinder.AddressHop Pathfinder.SourceAddress "a"
+                            , Pathfinder.TxHop "t"
+                            , Pathfinder.AddressHop Pathfinder.DestinationAddress "b"
+                            ]
+                            |> Route.Pathfinder
+                            |> Just
+                        )
         , describe "free text in labels and actor ids"
             -- These are not hashes: a label comes from a tagpack and reaches
             -- toUrl straight off a search result. Both ends percent-encode, so

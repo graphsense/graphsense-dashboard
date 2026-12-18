@@ -747,3 +747,5 @@ focus-time-order-hint: "Mantener orden temporal: una transferencia solo cuenta s
 "no flow between {0} and {1}": "sin flujo entre {0} y {1}"
 "clear": "Quitar"
 "focus on the selection": "Enfocar la selección"
+source address: "dirección de origen"
+destination address: "dirección de destino"

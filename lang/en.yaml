@@ -632,3 +632,5 @@ gs-file-networks-not-on-account: "This graph contains nodes on {0}, which are no
 Not available on your account: "Not available on your account"
 on: "On"
 off: "Off"
+source address: "source address"
+destination address: "destination address"

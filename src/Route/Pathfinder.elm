@@ -30,19 +30,19 @@ type PathHopType
 
 
 type AddressHopType
-    = VictimAddress
-    | PerpetratorAddress
+    = SourceAddress
+    | DestinationAddress
     | NormalAddress
 
 
 hopToString : PathHopType -> String
 hopToString h =
     case h of
-        AddressHop VictimAddress a ->
-            "VA_" ++ a
+        AddressHop SourceAddress a ->
+            "SA_" ++ a
 
-        AddressHop PerpetratorAddress a ->
-            "PA_" ++ a
+        AddressHop DestinationAddress a ->
+            "DA_" ++ a
 
         AddressHop NormalAddress a ->
             "HA_" ++ a
@@ -53,11 +53,12 @@ hopToString h =
 
 stringToHop : String -> Maybe PathHopType
 stringToHop s =
-    if String.startsWith "VA_" s then
-        Just (AddressHop VictimAddress (String.dropLeft 3 s))
+    -- VA_ and PA_ are the former names of SA_ and DA_: shared links use them
+    if String.startsWith "SA_" s || String.startsWith "VA_" s then
+        Just (AddressHop SourceAddress (String.dropLeft 3 s))
 
-    else if String.startsWith "PA_" s then
-        Just (AddressHop PerpetratorAddress (String.dropLeft 3 s))
+    else if String.startsWith "DA_" s || String.startsWith "PA_" s then
+        Just (AddressHop DestinationAddress (String.dropLeft 3 s))
 
     else if String.startsWith "HA_" s then
         Just (AddressHop NormalAddress (String.dropLeft 3 s))

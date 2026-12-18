@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Changed
+- Path links mark the two ends neutrally: `SA_` (source) and `DA_` (destination); links with the former `VA_` / `PA_` still open. The annotations on the graph say "Source address" / "Destination address"
+- Plugin API: `Route.Pathfinder.SourceAddress` / `DestinationAddress` replace `VictimAddress` / `PerpetratorAddress`
 - Legend: a direct transfer goes "from one address to another", no longer "from one wallet"
 - Messages when the lite networks do not answer say "Lite networks", like the settings (before "Lite blockchains")
 

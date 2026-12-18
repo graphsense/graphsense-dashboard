@@ -768,3 +768,5 @@ focus-time-order-hint: "Mantieni ordine temporale: un trasferimento conta solo s
 "no flow between {0} and {1}": "nessun flusso tra {0} e {1}"
 "clear": "Rimuovi"
 "focus on the selection": "Focus sulla selezione"
+source address: "indirizzo di origine"
+destination address: "indirizzo di destinazione"

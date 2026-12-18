@@ -5576,17 +5576,17 @@ addPathToGraph uc model net config list =
 
                 annotations =
                     case a of
-                        Route.AddressHop VictimAddress adr ->
+                        Route.AddressHop SourceAddress adr ->
                             Annotations.set
                                 ( net, Data.normalizeIdentifier net adr )
-                                (Locale.string uc.locale "victim")
+                                (Locale.string uc.locale "source address")
                                 (Just Colors.annotation1_color)
                                 m.annotations
 
-                        Route.AddressHop PerpetratorAddress adr ->
+                        Route.AddressHop DestinationAddress adr ->
                             Annotations.set
                                 ( net, Data.normalizeIdentifier net adr )
-                                (Locale.string uc.locale "perpetrator")
+                                (Locale.string uc.locale "destination address")
                                 (Just Colors.annotation2_color)
                                 m.annotations
 

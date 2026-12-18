@@ -314,11 +314,11 @@ surface =
 
     -- Route.Pathfinder
     , ref Route.Pathfinder.AddressHop
+    , ref Route.Pathfinder.DestinationAddress
     , ref Route.Pathfinder.NormalAddress
-    , ref Route.Pathfinder.PerpetratorAddress
     , ref Route.Pathfinder.Root
+    , ref Route.Pathfinder.SourceAddress
     , ref Route.Pathfinder.TxHop
-    , ref Route.Pathfinder.VictimAddress
     , ref Route.Pathfinder.addressRoute
     , ref Route.Pathfinder.pathRoute
     , ref Route.Pathfinder.txRoute

@@ -743,3 +743,5 @@ focus-time-order-hint: "Zeitliche Reihenfolge einhalten: Ein Transfer zählt nur
 "no flow between {0} and {1}": "kein Fluss zwischen {0} und {1}"
 "clear": "Entfernen"
 "focus on the selection": "Fokus auf die Auswahl"
+source address: "Absenderadresse"
+destination address: "Empfängeradresse"
