@@ -145,7 +145,7 @@ handedOverWithoutSource =
                 |> App.mapModel (Update.Pathfinder.fromDeserialized Env.updateConfig deserialized >> Tuple.first)
                 |> App.step
                     (BrowserGotBulkTxs
-                        { deserialized = deserialized, addresses = [], txs = [] }
+                        { deserialized = deserialized, network = "eth", generation = 1 }
                         (List.map fanOutTx fanOut)
                     )
 

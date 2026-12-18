@@ -75,10 +75,11 @@ type alias Model =
     -- prefetched next-txs; consumed (and removed) by loadAddressWithPosition
     , prefetchedAddresses : Dict Id Api.Data.Address
 
-    -- txs of an opened graph on networks the backend does not serve (lite
-    -- networks switched off, or not granted to the account): never fetched,
-    -- so never on the graph, but written back out on save so the file keeps them
-    , unservedTxs : List DeserializedThing
+    -- txs of an opened graph that are not on the graph: their request has not
+    -- answered yet, failed or left them out, or the backend does not serve
+    -- their network (lite networks switched off, or not granted to the
+    -- account). Written back out on save so the file keeps them
+    , unloadedTxs : List DeserializedThing
     , colors : ScopedColorAssignment
     , annotations : AnnotationModel
     , dragging : Dragging Id
@@ -130,7 +131,7 @@ type alias Model =
     , multiAdd : Maybe MultiAdd
 
     -- counts the graphs opened (a file, Restart), so an answer requested
-    -- for an earlier one is dropped (`Update.Pathfinder.browserGotRouteTx`)
+    -- for an earlier one is dropped (see `BrowserGotRouteTx` in Update.Pathfinder)
     , generation : Int
     }
 

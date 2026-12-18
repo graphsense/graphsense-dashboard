@@ -123,7 +123,7 @@ suite =
                                     |> App.mapModel (Update.Pathfinder.fromDeserialized Env.updateConfig deserialized >> Tuple.first)
                                     |> App.step
                                         (BrowserGotBulkTxs
-                                            { deserialized = deserialized, addresses = [], txs = [] }
+                                            { deserialized = deserialized, network = "btc", generation = 1 }
                                             [ ( hash, tx ) ]
                                         )
                                     |> App.model

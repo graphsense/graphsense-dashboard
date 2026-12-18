@@ -653,6 +653,7 @@ search-lite-unavailable: "Lite-Netzwerke nicht verfügbar: Ergebnisse nur aus de
 gs-file-networks-title: "Einige Knoten wurden nicht geladen"
 gs-file-networks-lite-off: "Dieser Graph enthält Knoten auf {0}, die nicht geladen wurden, weil Lite-Netzwerke ausgeschaltet sind. Schalte sie in den Einstellungen ein und öffne die Datei erneut."
 gs-file-networks-not-on-account: "Dieser Graph enthält Knoten auf {0}, die für dein Konto nicht verfügbar sind. Sie wurden nicht geladen, bleiben beim Speichern aber erhalten."
+gs-file-txs-not-loaded: "Transaktionen, die nicht geladen werden konnten: {0}. Sie werden nicht angezeigt, bleiben beim Speichern aber erhalten."
 Not available on your account: "Für dein Konto nicht verfügbar"
 on: "Ein"
 off: "Aus"

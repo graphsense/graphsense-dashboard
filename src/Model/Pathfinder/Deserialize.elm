@@ -1,15 +1,17 @@
 module Model.Pathfinder.Deserialize exposing (Deserialized, DeserializedAggEdge, DeserializedAnnotation, DeserializedThing, Deserializing)
 
-import Api.Data
 import Color exposing (Color)
 import Model.Pathfinder.Id exposing (Id)
 import Set exposing (Set)
 
 
+{-| What a bulk tx request of an opened graph was made for: the file, the
+network asked, and the `generation` of the graph.
+-}
 type alias Deserializing =
     { deserialized : Deserialized
-    , addresses : List Api.Data.Address
-    , txs : List Api.Data.Tx
+    , network : String
+    , generation : Int
     }
 
 

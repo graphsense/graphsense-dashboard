@@ -1,6 +1,7 @@
 module Support.App exposing
     ( App
     , apiEffects
+    , effects
     , expectEffect
     , expectNoEffect
     , expectNoEffects
@@ -16,6 +17,7 @@ module Support.App exposing
     , respondSearch
     , searchEffects
     , step
+    , stepWith
     , steps
     )
 
@@ -158,6 +160,25 @@ step msg (App app) =
             Update.Pathfinder.update Env.updateConfig msg app.model_
     in
     App { model_ = next, effects_ = produced, outMsgs_ = out }
+
+
+{-| Runs an update function no message reaches in this harness, `fromDeserialized`
+say, and records its effects like `step` does.
+-}
+stepWith : (Model -> ( Model, List Effect )) -> App -> App
+stepWith f (App app) =
+    let
+        ( next, produced ) =
+            f app.model_
+    in
+    App { model_ = next, effects_ = produced, outMsgs_ = [] }
+
+
+{-| The effects the last step produced.
+-}
+effects : App -> List Effect
+effects (App app) =
+    app.effects_
 
 
 {-| What the last step asked the application shell to do.

@@ -161,7 +161,7 @@ type Msg
     | UserClickedSelectionTool
     | UserClickedSaveGraph (Maybe Time.Posix)
     | UserClickedOpenGraph
-    | BrowserGotBulkAddresses (List Api.Data.Address)
+    | BrowserGotBulkAddresses Int (List Api.Data.Address)
     | BrowserGotBulkTxs Deserializing (List ( String, Api.Data.Tx ))
     | UserOpensContextMenu Coords ContextMenuType
     | UserClickedContextMenuDeleteIcon ContextMenuType

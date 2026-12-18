@@ -50,26 +50,38 @@ encodeSelection selection =
 
 encodeWith : { keepAddress : Id -> Bool, keepTx : Id -> Bool } -> Model -> Value
 encodeWith { keepAddress, keepTx } model =
+    let
+        addresses =
+            model.network.addresses
+                |> Dict.values
+                |> List.filter (.id >> keepAddress)
+
+        txs =
+            model.network.txs
+                |> Dict.values
+                |> List.filter (.id >> keepTx)
+
+        unloadedTxs =
+            model.unloadedTxs
+                |> List.filter (\{ id } -> keepTx id && not (Dict.member id model.network.txs))
+
+        -- the model keeps the annotations of deleted nodes; the file must not
+        -- carry what its graph does not show
+        written =
+            (List.map .id addresses ++ List.map .id txs ++ List.map .id unloadedTxs)
+                |> Set.fromList
+    in
     [ string "pathfinder"
     , string "1"
     , string model.name
-    , model.network.addresses
-        |> Dict.values
-        |> List.filter (.id >> keepAddress)
+    , addresses
         |> list encodeAddress
-    , (model.network.txs
-        |> Dict.values
-        |> List.filter (.id >> keepTx)
-        |> List.map encodeTx
-      )
-        ++ (model.unservedTxs
-                |> List.filter (.id >> keepTx)
-                |> List.map encodeUnservedTx
-           )
+    , List.map encodeTx txs
+        ++ List.map encodeUnloadedTx unloadedTxs
         |> list identity
     , model.annotations
         |> toList
-        |> List.filter (\( id, _ ) -> keepAddress id || keepTx id)
+        |> List.filter (\( id, _ ) -> Set.member id written)
         |> list encodeAnnotation
     , model.network.aggEdges
         |> Dict.values
@@ -122,11 +134,11 @@ encodeTx tx =
         |> list identity
 
 
-{-| A tx of an opened graph that was never fetched (its network is not served),
-written back exactly as it was read.
+{-| A tx of an opened graph that has not been loaded (see `unloadedTxs` in
+Model.Pathfinder), written back exactly as it was read.
 -}
-encodeUnservedTx : DeserializedThing -> Value
-encodeUnservedTx tx =
+encodeUnloadedTx : DeserializedThing -> Value
+encodeUnloadedTx tx =
     [ encodeId tx.id
     , float tx.x
     , float tx.y
