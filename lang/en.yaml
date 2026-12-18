@@ -629,6 +629,7 @@ search-lite-unavailable: "Lite networks unavailable: results show core networks 
 gs-file-networks-title: "Some nodes were not loaded"
 gs-file-networks-lite-off: "This graph contains nodes on {0}, which were not loaded because lite networks are switched off. Turn them on in Settings and open the file again."
 gs-file-networks-not-on-account: "This graph contains nodes on {0}, which are not available on your account. They were not loaded, but saving the graph keeps them."
+gs-file-txs-not-loaded: "Transactions that could not be loaded: {0}. They are not shown, but saving the graph keeps them."
 Not available on your account: "Not available on your account"
 on: "On"
 off: "Off"

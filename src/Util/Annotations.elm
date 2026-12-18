@@ -1,4 +1,4 @@
-module Util.Annotations exposing (AnnotationItem, AnnotationModel, annotationToAttrAndLabel, empty, getAnnotation, set, setColor, setLabel, toList)
+module Util.Annotations exposing (AnnotationItem, AnnotationModel, annotationToAttrAndLabel, empty, getAnnotation, move, set, setColor, setLabel, toList)
 
 import Animation as A
 import Basics.Extra exposing (flip)
@@ -80,6 +80,24 @@ setColor item clr (Annotation m) =
 getAnnotation : Id -> AnnotationModel -> Maybe AnnotationItem
 getAnnotation item (Annotation m) =
     Dict.get item m.annotations
+
+
+{-| Hands the annotation of `from` to `to`, unless `to` has one of its own.
+-}
+move : Id -> Id -> AnnotationModel -> AnnotationModel
+move from to (Annotation m) =
+    case ( from == to, Dict.get from m.annotations ) of
+        ( False, Just item ) ->
+            { m
+                | annotations =
+                    Dict.union
+                        (Dict.remove from m.annotations)
+                        (Dict.singleton to item)
+            }
+                |> Annotation
+
+        _ ->
+            Annotation m
 
 
 annotationToAttrAndLabel : View.Config -> Node a -> { b | height : Float, width : Float } -> Float -> (Id -> msg) -> AnnotationItem -> ( List (Svg.Attribute msg), List (Svg msg) )

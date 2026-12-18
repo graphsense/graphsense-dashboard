@@ -16,6 +16,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 - Menu: the "Statistics" label is centred in every language
+- Saved graphs (`.gs`, "Open in new tab", duplicate) hold only the annotations of their own nodes: no longer those of deleted nodes or of a graph opened before in the same tab
+- Opening a graph while another one still loads no longer adds nodes of the first to the second
+- The annotation of a transaction that the API serves under another id (`<hash>` as `<hash>_I<n>`) stays with it, also in files saved before
+- Saving keeps transactions that are still loading or could not be loaded; a notice says how many the API left out
 
 ## [26.12.3] - 2026-12-15
 

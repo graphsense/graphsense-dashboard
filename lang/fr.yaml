@@ -502,6 +502,7 @@ gs-file-networks-lite-off: Ce graphe contient des nœuds sur {0} qui n'ont pas
 gs-file-networks-not-on-account: Ce graphe contient des nœuds sur {0}, qui ne
   sont pas disponibles pour votre compte. Ils n'ont pas été chargés, mais sont
   conservés lors de l'enregistrement du graphe.
+gs-file-txs-not-loaded: "Transactions qui n'ont pas pu être chargées : {0}. Elles ne sont pas affichées, mais sont conservées lors de l'enregistrement du graphe."
 Not available on your account: Non disponible pour votre compte
 on: Activé
 off: Désactivé

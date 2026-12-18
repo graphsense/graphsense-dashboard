@@ -469,7 +469,7 @@ shallPushHistory msg _ =
         UserClickedOpenGraph ->
             False
 
-        BrowserGotBulkAddresses _ ->
+        BrowserGotBulkAddresses _ _ ->
             False
 
         BrowserGotBulkTxs _ _ ->

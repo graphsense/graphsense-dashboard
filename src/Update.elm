@@ -2158,16 +2158,21 @@ these are core-to-plugin notifications, not requests from the Pathfinder.
 notifyPluginsOfPathfinderMsg : Config -> Pathfinder.Msg -> ( Model key, List Effect ) -> ( Model key, List Effect )
 notifyPluginsOfPathfinderMsg uc msg ( model, effects ) =
     case msg of
-        Pathfinder.BrowserGotBulkAddresses addresses ->
-            let
-                ( new, outMsg, cmd ) =
-                    addresses
-                        |> List.map (\x -> { address = x.address, currency = x.currency })
-                        |> PluginInterface.AddressesAdded
-                        |> Plugin.updateByCoreMsg uc model.plugins
-            in
-            ( { model | plugins = new }, PluginEffect cmd :: effects )
-                |> updateByPluginOutMsg uc outMsg
+        Pathfinder.BrowserGotBulkAddresses generation addresses ->
+            if generation == model.pathfinder.generation then
+                let
+                    ( new, outMsg, cmd ) =
+                        addresses
+                            |> List.map (\x -> { address = x.address, currency = x.currency })
+                            |> PluginInterface.AddressesAdded
+                            |> Plugin.updateByCoreMsg uc model.plugins
+                in
+                ( { model | plugins = new }, PluginEffect cmd :: effects )
+                    |> updateByPluginOutMsg uc outMsg
+
+            else
+                -- dropped by the Pathfinder too
+                ( model, effects )
 
         Pathfinder.InternalPathfinderAddedAddress addressId ->
             let

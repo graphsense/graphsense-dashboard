@@ -52,7 +52,7 @@ import Model.Pathfinder.CheckingNeighbors as CheckingNeighbors
 import Model.Pathfinder.Colors as Colors
 import Model.Pathfinder.ContextMenu as ContextMenu
 import Model.Pathfinder.ConversionEdge as ConversionEdge
-import Model.Pathfinder.Deserialize exposing (Deserialized)
+import Model.Pathfinder.Deserialize exposing (Deserialized, Deserializing)
 import Model.Pathfinder.Error exposing (Error(..), InfoError(..))
 import Model.Pathfinder.Focus as Focus
 import Model.Pathfinder.GraphFilter as GraphFilter
@@ -3418,36 +3418,30 @@ updateByMsg uc msg model =
                 ContextMenu.TransactionIdChevronActions _ ->
                     n model
 
-        BrowserGotBulkAddresses addresses ->
-            -- only a loaded graph asks for these (see fromDeserialized): its
-            -- addresses are on the graph already, where the file put them, so
-            -- keep the view the load fitted instead of panning to each one
-            addresses
-                |> List.foldl
-                    (\address mod ->
-                        and (browserGotAddressData uc (Id.init address.currency address.address) Auto address) mod
-                    )
-                    (n model)
-                |> Tuple.mapFirst (s_transform model.transform)
+        BrowserGotBulkAddresses generation addresses ->
+            if generation == model.generation then
+                -- only a loaded graph asks for these (see fromDeserialized): its
+                -- addresses are on the graph already, where the file put them, so
+                -- keep the view the load fitted instead of panning to each one
+                addresses
+                    |> List.foldl
+                        (\address mod ->
+                            and (browserGotAddressData uc (Id.init address.currency address.address) Auto address) mod
+                        )
+                        (n model)
+                    |> Tuple.mapFirst (s_transform model.transform)
+
+            else
+                -- requested for a graph since replaced (a file, Restart)
+                n model
 
         BrowserGotBulkTxs deserializing txs ->
-            let
-                -- the txs of a loaded graph only join it now: fit the view
-                -- again, so it covers them too (see fromDeserialized)
-                updatedModel =
-                    { model | network = ingestTxs model.config model.network deserializing.deserialized.txs txs }
-                        |> fitGraph uc
+            if deserializing.generation == model.generation then
+                browserGotBulkTxs uc deserializing txs model
 
-                positionedByFile =
-                    deserializing.deserialized.addresses
-                        ++ deserializing.deserialized.txs
-                        |> List.map .id
-                        |> Set.fromList
-            in
-            -- Load Conversion Edges for new loaded transactions
-            updatedModel.network.txs
-                |> Dict.values
-                |> List.foldl (\tx acc -> acc |> and (autoLoadConversions positionedByFile tx)) ( updatedModel, [] )
+            else
+                -- requested for a graph since replaced (a file, Restart)
+                n model
 
         UserClickedOpenGraph ->
             ( model
@@ -7008,7 +7002,10 @@ isLegacyPf1GsFile data =
 or not granted to the account) are not requested: every such request comes back
 
 1.  Their addresses still go on the graph, drawn faded like any unserved node,
-    and their txs are parked in `unservedTxs`, so saving the graph keeps both.
+    and their txs stay in `unloadedTxs`, so saving the graph keeps both.
+
+The txs that are requested wait in `unloadedTxs` too, until their answer puts
+them on the graph (`browserGotBulkTxs`).
 
 -}
 fromDeserialized : Update.Config -> Deserialized -> Model -> ( Model, List Effect )
@@ -7020,8 +7017,11 @@ fromDeserialized uc deserialized model =
         servedAddresses =
             List.filter served deserialized.addresses
 
-        ( servedTxs, unservedTxs ) =
-            List.partition served deserialized.txs
+        servedTxs =
+            List.filter served deserialized.txs
+
+        generation =
+            model.generation + 1
 
         groupByNetworkWithField field =
             List.map field
@@ -7036,7 +7036,7 @@ fromDeserialized uc deserialized model =
                 |> groupByNetwork
                 |> List.map
                     (\( currency, addresses ) ->
-                        BrowserGotBulkAddresses
+                        BrowserGotBulkAddresses generation
                             |> BulkGetAddressEffect
                                 { currency = currency
                                 , addresses = addresses
@@ -7050,8 +7050,8 @@ fromDeserialized uc deserialized model =
                 |> List.map
                     (\( currency, txs ) ->
                         { deserialized = deserialized
-                        , addresses = []
-                        , txs = []
+                        , network = currency
+                        , generation = generation
                         }
                             |> BrowserGotBulkTxs
                             |> BulkGetTxEffect
@@ -7105,14 +7105,14 @@ fromDeserialized uc deserialized model =
     in
     ( { newAndEmptyPathfinder
         | networkCapabilities = model.networkCapabilities
-        , generation = model.generation + 1
+        , generation = generation
         , network =
             ingestAddresses model.config Network.init deserialized.addresses
                 |> ingestAggEdges model.config deserialized.aggEdges
-        , annotations = List.foldl (\i m -> Annotations.set i.id i.label i.color m) model.annotations deserialized.annotations
+        , annotations = annotationsFromFile deserialized
         , history = History.init
         , name = deserialized.name
-        , unservedTxs = unservedTxs
+        , unloadedTxs = deserialized.txs
       }
         -- a .gs file stores no viewport: fit the view to the graph, wherever its nodes were saved
         |> fitGraph uc
@@ -7120,6 +7120,120 @@ fromDeserialized uc deserialized model =
         ++ addressesRequests
         ++ relationRequests
     )
+
+
+{-| The annotations of a file's addresses and txs.
+
+Builds before this one wrote the annotations of deleted nodes as well: those are
+left out. They also left an annotation behind under `<hash>` when the API had
+renamed its tx to `<hash>_I<n>` (see `browserGotBulkTxs`): it goes back to that
+tx, if there is only one it can belong to and that has none of its own.
+
+-}
+annotationsFromFile : Deserialized -> Annotations.AnnotationModel
+annotationsFromFile { addresses, txs, annotations } =
+    let
+        inFile =
+            List.map .id addresses
+                ++ List.map .id txs
+                |> Set.fromList
+
+        ( own, leftBehind ) =
+            List.partition (\{ id } -> Set.member id inFile) annotations
+
+        renamedTo id =
+            txs
+                |> List.map .id
+                |> List.filter
+                    (\txId ->
+                        (Id.network txId == Id.network id)
+                            && String.startsWith (Id.id id ++ "_I") (Id.id txId)
+                    )
+                |> List.Extra.unique
+
+        reattached =
+            leftBehind
+                |> List.filterMap
+                    (\annotation ->
+                        case renamedTo annotation.id of
+                            [ txId ] ->
+                                Just { annotation | id = txId }
+
+                            _ ->
+                                Nothing
+                    )
+    in
+    -- own last, so it wins
+    List.foldl (\{ id, label, color } -> Annotations.set id label color)
+        Annotations.empty
+        (reattached ++ own)
+
+
+{-| The txs of an opened graph arrived: they join the graph where the file put
+them.
+
+The API may serve a tx under another id than the one the file asks for
+(`<hash>` becomes `<hash>_I<n>`); its annotation follows it there. Txs the
+answer leaves out stay in `unloadedTxs`, and a notice says so.
+
+-}
+browserGotBulkTxs : Update.Config -> Deserializing -> List ( String, Api.Data.Tx ) -> Model -> ( Model, List Effect )
+browserGotBulkTxs uc { deserialized, network } txs model =
+    let
+        servedIds =
+            txs
+                |> List.map (\( requested, tx ) -> ( Id.init network requested, Tx.getTxId tx ))
+
+        answered =
+            servedIds
+                |> List.map first
+                |> Set.fromList
+
+        unloadedTxs =
+            model.unloadedTxs
+                |> List.filter (\{ id } -> not (Set.member id answered))
+
+        leftOut =
+            unloadedTxs
+                |> List.filter (.id >> Id.network >> (==) network)
+                |> List.length
+
+        -- the txs of a loaded graph only join it now: fit the view
+        -- again, so it covers them too (see fromDeserialized)
+        updatedModel =
+            { model
+                | network = ingestTxs model.config model.network deserialized.txs txs
+                , unloadedTxs = unloadedTxs
+                , annotations =
+                    List.foldl (\( requested, served ) -> Annotations.move requested served)
+                        model.annotations
+                        servedIds
+            }
+                |> fitGraph uc
+
+        positionedByFile =
+            deserialized.addresses
+                ++ deserialized.txs
+                |> List.map .id
+                |> Set.fromList
+
+        notice =
+            if leftOut == 0 then
+                []
+
+            else
+                [ Notification.infoDefault "gs-file-txs-not-loaded"
+                    |> Notification.map
+                        (s_title (Just "gs-file-networks-title")
+                            >> s_variables [ String.fromInt leftOut ]
+                        )
+                    |> ShowNotificationEffect
+                ]
+    in
+    -- Load Conversion Edges for new loaded transactions
+    updatedModel.network.txs
+        |> Dict.values
+        |> List.foldl (\tx acc -> acc |> and (autoLoadConversions positionedByFile tx)) ( updatedModel, notice )
 
 
 {-| Lays out the two legs of a conversion once both are on the graph: a

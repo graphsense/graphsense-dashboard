@@ -678,6 +678,7 @@ search-lite-unavailable: "Reti lite non disponibili: i risultati mostrano solo l
 gs-file-networks-title: "Alcuni nodi non sono stati caricati"
 gs-file-networks-lite-off: "Questo grafo contiene nodi su {0} che non sono stati caricati perché le reti lite sono disattivate. Attivale nelle Impostazioni e riapri il file."
 gs-file-networks-not-on-account: "Questo grafo contiene nodi su {0} che non sono disponibili per il tuo account. Non sono stati caricati, ma vengono mantenuti quando salvi il grafo."
+gs-file-txs-not-loaded: "Transazioni che non è stato possibile caricare: {0}. Non vengono mostrate, ma vengono mantenute quando salvi il grafo."
 Not available on your account: "Non disponibile per il tuo account"
 on: "Attivo"
 off: "Disattivo"
