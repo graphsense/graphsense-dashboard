@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 - French: translations, date and number formats
+- Zcash: ZecBlock as a second block explorer for addresses and transactions, next to Blockchair
 
 ### Changed
 - Path links mark the two ends neutrally: `SA_` (source) and `DA_` (destination); links with the former `VA_` / `PA_` still open. The annotations on the graph say "Source address" / "Destination address"

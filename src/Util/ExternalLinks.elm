@@ -63,6 +63,7 @@ blockExplorerLinks =
           )
         , ( "zec"
           , [ ( "https://blockchair.com/zcash/address/", "Blockchair" )
+            , ( "https://zecblock.com/address/", "ZecBlock" )
             ]
           )
         , ( "ltc"
@@ -136,6 +137,7 @@ blockExplorerTransactionLinks =
           )
         , ( "zec"
           , [ ( "https://blockchair.com/zcash/transaction/", "Blockchair" )
+            , ( "https://zecblock.com/tx/", "ZecBlock" )
             ]
           )
         , ( "ltc"
