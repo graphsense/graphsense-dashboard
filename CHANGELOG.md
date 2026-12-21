@@ -3,6 +3,24 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [26.12.4] - 2026-12-21
+
+### Added
+- French: translations, date and number formats
+
+### Changed
+- Path links mark the two ends neutrally: `SA_` (source) and `DA_` (destination); links with the former `VA_` / `PA_` still open. The annotations on the graph say "Source address" / "Destination address"
+- Plugin API: `Route.Pathfinder.SourceAddress` / `DestinationAddress` replace `VictimAddress` / `PerpetratorAddress`
+- Legend: a direct transfer goes "from one address to another", no longer "from one wallet"
+- Messages when the lite networks do not answer say "Lite networks", like the settings (before "Lite blockchains")
+
+### Fixed
+- Menu: the "Statistics" label is centred in every language
+- Saved graphs (`.gs`, "Open in new tab", duplicate) hold only the annotations of their own nodes: no longer those of deleted nodes or of a graph opened before in the same tab
+- Opening a graph while another one still loads no longer adds nodes of the first to the second
+- The annotation of a transaction that the API serves under another id (`<hash>` as `<hash>_I<n>`) stays with it, also in files saved before
+- Saving keeps transactions that are still loading or could not be loaded; a notice says how many the API left out
+
 ## [26.12.3] - 2026-12-15
 
 ### Changed

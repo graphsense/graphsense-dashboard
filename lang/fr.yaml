@@ -1,0 +1,815 @@
+the search: recherche
+entity: cluster
+entities: clusters
+uncaught-error-message: Une erreur inattendue s'est produite.
+currency: cryptoactif
+Exact: Exact
+Magnitude: Ordre de grandeur
+mentionTagDescriptionId: Une étiquette de mention indique que cette adresse a
+  été mentionnée, p. ex. sur un site web. Elle peut être pertinente, mais cela
+  dépend du contexte.
+actorTagDescriptionId: Une étiquette d'acteur est une affirmation sur la partie
+  qui contrôle l'adresse.
+eventTagDescriptionId: Une étiquette d'événement est une affirmation sur un
+  événement lié à cette adresse, p. ex. si l'adresse était impliquée dans un
+  piratage.
+attributeTagDescriptionId: Une étiquette d'attribut décrit une propriété de
+  l'adresse, p. ex. si elle est connue pour servir à un usage précis.
+this table is empty: Aucune entrée trouvée.
+Add_Tag_description: Aidez-nous à améliorer nos données en signalant une entité
+  liée à cette adresse. Votre signalement sera vérifié puis, le cas échéant,
+  publié.
+Multi Input Cluster Help: Les adresses ont été utilisées dans la même
+  transaction (donc probablement par le même propriétaire).
+Pubkey Cluster Help: Les adresses ont été créées à partir de la même clé (donc
+  par le même propriétaire).
+pf1_retired_title: Pathfinder 1.0 a été retiré
+pf1_gs_file_not_supported: Ce fichier .gs a été créé avec l'ancien Pathfinder
+  1.0, qui a été retiré. Les anciens fichiers de graphe ne sont plus pris en
+  charge. Le retrait de l'ancien Pathfinder vous pose problème ? Contactez le
+  support par e-mail à contact@iknaio.com.
+pf1_retired_notice: Pathfinder 1.0 a été retiré et n'est plus disponible.
+  Veuillez utiliser le nouveau Pathfinder. Le retrait de l'ancien Pathfinder
+  vous pose problème ? Contactez le support par e-mail à contact@iknaio.com.
+Open Pathfinder: Ouvrir Pathfinder
+tx-tracing-mode-help-text: En mode transaction, vous pouvez suivre les flux de
+  fonds à travers les transactions individuelles. Ce mode est utile pour suivre
+  des transactions précises et comprendre leur parcours.
+tx-relationship-mode-help-text: En mode relation, vous pouvez explorer les
+  relations entre différentes entités à partir de données de transactions
+  agrégées. Ce mode aide à repérer des schémas et des liens entre entités sur
+  plusieurs transactions.
+cluster-details-info-help-text: Les informations sur le cluster fournissent des
+  statistiques sur toutes ses adresses, y compris les soldes agrégés et le
+  nombre de transactions. Les clusters reposent uniquement sur l'heuristique
+  multi-entrées.
+tx_hash: Hash de transaction
+token_tx_id: ID de sous-transaction
+height: N° de bloc
+value_eur: EUR
+timestamp_utc: Date/heure (UTC)
+receiving_address: À
+sending_address: De
+inputs: Entrées
+outputs: Sorties
+success_download_csv: "{0} lignes de données téléchargées en CSV"
+outgoing relations: relations sortantes
+incoming relations: relations entrantes
+asset transfers between: transferts d'actifs entre
+tags_release_warnings: Les étiquettes que vous ajoutez seront visibles par tous
+  les utilisateurs. Veillez à ce qu'elles ne contiennent aucun contenu portant
+  atteinte au droit d'auteur, comme des étiquettes ou des contenus d'autres
+  fournisseurs d'outils. Ne divulguez pas non plus d'informations sensibles ou
+  propres à une affaire.
+sending_address_label: Acteur émetteur
+receiving_address_label: Acteur destinataire
+address: adresse
+addresses: adresses
+transaction: transaction
+transactions: transactions
+label: libellé
+labels: libellés
+tag: étiquette
+tags: étiquettes
+address tags: Étiquettes d'adresse
+block: bloc
+ledger statistics: statistiques du registre
+last update: dernière mise à jour
+latest block: dernier bloc
+first usage: première utilisation
+last usage: dernière utilisation
+total received: total reçu
+total sent: total envoyé
+balance: solde
+category: catégorie
+categories: catégories
+abuse: abus
+created: créé
+year: année
+years: années
+month: mois
+months: mois
+day: jour
+days: jours
+hour: heure
+hours: heures
+minute: minute
+minutes: minutes
+second: seconde
+seconds: secondes
+source: source
+target: cible
+value: valeur
+timestamp: horodatage
+last modified: dernière modification
+active: actif
+address label: libellé d'adresse
+language: langue
+english: anglais
+depth: profondeur
+search: rechercher
+save: enregistrer
+title: titre
+investigator: enquêteur
+institution: institution
+summary: résumé
+cancel: annuler
+creator: créateur
+legend: légende
+username: nom d'utilisateur
+annotate: annoter
+annotate address: annoter l'adresse
+remove from graph: retirer du graphe
+remove: supprimer
+incoming: entrant
+outgoing: sortant
+notes: notes
+for outgoing neighbors: pour les voisins sortants
+for incoming neighbors: pour les voisins entrants
+total transferred: total transféré
+unknown: inconnu
+api-rate-limit-exceeded: Limite de requêtes de l'API dépassée. Veuillez réessayer plus tard.
+from: de
+to: à
+unlimited: illimité
+direction: direction
+both: les deux
+bad status: statut d'erreur
+bad URL: URL incorrecte
+request timeout: délai de requête dépassé
+request error: erreur de requête
+network error: erreur réseau
+server error: erreur du serveur
+service temporarily unavailable: service temporairement indisponible
+not found: introuvable
+data error: erreur de données
+service not reachable: service injoignable.
+unexpected data format: format de données inattendu.
+unexpected status code: code de statut inattendu.
+service does not respond in time: le service ne répond pas dans le délai imparti.
+"true": vrai
+"false": faux
+Display settings: Paramètres d'affichage
+cluster addresses: adresses du cluster
+type: type
+fee: frais
+statusbar-loading-concepts: chargement des concepts de la taxonomie {0}
+info-more-rows-for-csv-download: Le téléchargement de données CSV est limité à environ {0} lignes.
+info-more-rows-for-csv-download-hint: Veuillez utiliser les options de filtre pour restreindre davantage les données.
+statusbar-loading-actor: Chargement de l'acteur {0}
+statusbar-loading-tags-of-actor: Chargement des étiquettes de l'acteur {0}
+statusbar-loading-address: "{1} : chargement de l'adresse {0}"
+statusbar-loading-block: "{1} : chargement du bloc {0}"
+statusbar-loading-entity: "{1} : chargement du cluster {0}"
+statusbar-loading-transaction: "{1} : chargement de la transaction {0}"
+statusbar-loading-entity-for-address: "{1} : chargement du cluster de l'adresse {0}"
+statusbar-loading-addresses: "{1} : chargement de {0} adresses"
+statusbar-loading-entities-of-addresses: "{1} : chargement des clusters de {0} adresses"
+statusbar-loading-tags-of-address: "{1} : chargement des étiquettes de l'adresse {0}"
+statusbar-loading-address-tags-of-entity: "{1} : chargement des étiquettes d'adresse du cluster {0}"
+statusbar-loading-txs-of-address {0}': "{1} : chargement des transactions de l'adresse {0}"
+statusbar-loading-txs-of-block: "{1} : chargement des transactions du bloc {0}"
+statusbar-loading-addresses-of-entity: "{1} : chargement des adresses du cluster {0}"
+statusbar-loading-txs-between-addresses: "{2} : chargement des transactions entre les adresses {0} et {1}"
+statusbar-loading-txs-between-entities: "{2} : chargement des transactions entre les clusters {0} et {1}"
+timezone: Fuseau horaire
+user: Utilisateur
+address-transactions-of: transactions de l'adresse {0} ({1})
+statusbar-search-parameters: "{6} : recherche {0} de {1} avec {2} (profondeur :
+  {3}, largeur : {4}, ignorer au-delà de {5} adresses)"
+statusbar-not-found-info: Adresse introuvable. Elle n'est peut-être pas encore
+  dans notre base de données (synchronisée jusqu'au bloc {0}) ou n'a reçu aucune
+  transaction et n'est donc pas enregistrée sur la blockchain.
+and-more: ... et {0} de plus
+popup-address-not-found-various-reasons: il peut y avoir plusieurs raisons
+popup-addresses-not-found-not-in-database: elles ne sont peut-être pas encore dans notre base de données
+popup-address-not-found-not-in-database: elle n'est peut-être pas encore dans notre base de données
+popup-addresses-not-found-no-txs: aucune transaction n'est associée à ces
+  adresses, elles sont donc introuvables sur la blockchain
+popup-address-not-found-no-txs: aucune transaction n'est associée à cette
+  adresse, elle est donc introuvable sur la blockchain
+popup-address-not-found-typos: il y a des fautes de frappe
+popup-address-not-found-mixed-case: majuscules et minuscules sont mélangées ;
+  une adresse bech32 s'écrit entièrement en minuscules ou entièrement en
+  majuscules
+actor: acteur
+actor / Category: Acteur / Catégorie
+actors: Acteurs
+Recent searches: Recherches récentes
+jurisdictions: Juridictions
+website: Site web
+social media: Réseaux sociaux
+show tags: Afficher les étiquettes
+no tags found: Aucune étiquette trouvée
+graph: Graphe
+statistics: Statistiques
+landingpage-start-new: Commencer une nouvelle enquête
+landingpage-load-file: Charger un graphe depuis un fichier .gs
+landingpage-try-example: essayer un exemple
+table-no-rows-match-filter: aucune ligne ne correspond à vos critères de filtre
+settings: Paramètres
+number-of-addresses: Nombre d'adresses
+cluster-info: Informations sur le cluster
+show timestamp: Afficher l'horodatage
+selection Tool: Outil de sélection
+display: Affichage
+copy: copier
+copied-hint: copié !
+tag Label: Libellé de l'étiquette
+confidence: Fiabilité
+sources: Sources
+mention: mention
+mentions: mentions
+center graph: Centrer le graphe
+no records found: Aucun enregistrement trouvé
+sender: Émetteur
+receiver: Destinataire
+highlight on graph: Mettre en évidence sur le graphe
+next: Suivant
+previous: Précédent
+page: Page
+snap to grid: Aligner sur la grille
+avoid overlapping nodes: Éviter le chevauchement des nœuds
+confirm-clear-dashboard: Vider le tableau de bord ?
+note-not-recoverable: Vous ne pourrez pas le récupérer.
+confirm-delete: Oui, tout supprimer
+please-select: Veuillez sélectionner...
+preferred fiat currency: Monnaie fiduciaire préférée
+show exact values: Afficher les valeurs exactes
+amount in Fiat: Montant en monnaie fiduciaire
+plan Details: Détails de l'abonnement
+never: Jamais
+expires on: Expire le
+usage limit: Limite d'utilisation
+color: Couleur
+open: Ouvrir
+infobox-auto-tracing-stops-at-service: "{0} appartient à un service, p. ex. une
+  plateforme d'échange. Les services regroupent les fonds de leurs utilisateurs,
+  le graphe ne peut donc pas être étendu à travers eux. Vous pouvez toutefois
+  suivre des transactions individuelles depuis le panneau latéral."
+cannot expand service: Impossible d'étendre un service
+copy address ID: Copier l'identifiant de l'adresse
+copy transaction ID: Copier l'identifiant de la transaction
+auto trace limit: Limite du traçage automatique
+infobox-auto-tracing-stops-at-mixer: "Le traçage automatique s'arrête à {0}, une
+  transaction CoinJoin (mixage). Un CoinJoin rompt le lien entre ses entrées et
+  ses sorties : aucune adresse de l'autre côté ne peut donc être désignée comme
+  source ou destination des fonds. Vous pouvez continuer manuellement en
+  choisissant une adresse parmi les entrées ou les sorties de la transaction."
+infobox-no-suitable-adjacent-transaction: Aucune transaction adjacente
+  appropriée n'a été trouvée pour l'adresse {0}. Les fonds n'ont probablement
+  pas encore été dépensés.
+save file: Enregistrer le fichier
+export graph: Exporter le graphe
+reset: Réinitialiser
+tags list: Liste des étiquettes
+note-tag-inherited: "Remarque : cette étiquette est héritée du cluster."
+learn more: En savoir plus
+low confidence: Fiabilité faible
+medium confidence: Fiabilité moyenne
+high confidence: Fiabilité élevée
+mixing type: Type de mixage
+more: plus
+x-per-y: "{0} par {1}"
+request limit exceeded: Limite de requêtes dépassée
+info-request-limit-exceeded-with-details: La limite de requêtes de votre clé API ({0} par {1}) a été dépassée.
+info-request-limit-exceeded: La limite de requêtes de votre clé API a été dépassée.
+removed-transactions: "{0} transactions retirées"
+added-transactions: "{0} transactions ajoutées"
+attribution-tag-on-address: Étiquette d'attribution sur cette adresse.
+direct tag: Étiquette directe
+attribution-tag-inferred: Étiquette d'attribution déduite par clustering.
+indirect tag: Étiquette indirecte
+attribution-tag-black-list: Étiquette d'attribution issue d'une liste noire officielle.
+blacklist: Liste noire
+attribution-tag-white-list: Étiquette d'attribution issue d'une liste blanche officielle.
+whitelist: Liste blanche
+hint-first-thing-added: La première adresse ou transaction ajoutée au graphe.
+hint-starting-point: Point de départ
+hint-thing-selected: L'adresse ou la transaction actuellement sélectionnée.
+you are here: Vous êtes ici
+no known identity: Aucune identité connue.
+unlabeled address: Adresse sans libellé
+unlabeled transaction: Transaction sans libellé
+hint-direct-transfer-of-asset: Transfert direct d'un actif d'une adresse à une autre.
+hint-simplified-address: Un chemin simplifié qui regroupe tous les transferts sous-jacents d'un swap.
+hint-swap-bridge: Transaction de swap/bridge
+mixing transaction: Transaction de mixage
+hint-mixing-transaction: Une transaction détectée comme transaction de mixage CoinJoin.
+crosschain tag: Étiquette inter-chaînes
+hint-crosschain-tag: La même adresse sur un autre réseau (même clé publique).
+known-exchange: Plateforme d'échange de cryptoactifs connue.
+exchange: Plateforme d'échange
+hint-possible-service: Peut être un service (p. ex. activité élevée), mais non confirmé.
+possible service: Service possible
+hint-known-entity: Entité connue, comme une entreprise ou une institution.
+hint-smart-contract: Adresse programmée pour des transactions automatisées.
+smart contract: Contrat intelligent
+symbol guide: Guide des symboles
+graph nodes: Nœuds du graphe
+additional icons: Icônes supplémentaires
+transaction filter: Filtre de transactions
+date range: Période
+select date range: Sélectionner une période
+transaction direction: Direction des transactions
+all transactions: Toutes les transactions
+incoming only: Entrantes uniquement
+outgoing only: Sortantes uniquement
+done: Terminé
+asset type: Type d'actif
+tag-dialog-start-typing-search-labels: Commencez à saisir pour rechercher des libellés existants.
+tag-dialog-add-context: Ajoutez du contexte, des notes ou des liens vers des éléments de preuve.
+tag-dialog-additional-info: Informations complémentaires (facultatif)
+tag-dialog-additional-info-example: p. ex. lié à un signalement d'escroquerie sur xyz.com
+report a tag: Signaler une étiquette
+report tag: Signaler l'étiquette
+Wallet type: Type de wallet
+Other: Autre
+create new actor: Créer un nouvel acteur
+Added tag: Étiquette ajoutée
+num-more-assets: "{0} autres actifs"
+relationship-based: Par relations
+transaction-based: Par transactions
+annotate transaction: Annoter la transaction
+statusbar-loading-swap-bridge-events: "chargement des événements de swap et de bridge de la transaction {0} : {1}"
+related by multi-input heuristic: Liées par l'heuristique multi-entrées
+related by public key: Liées par la clé publique
+sub transfers: Sous-transferts
+filter-label-exclude-zero-values: Exclure les transferts de valeur nulle
+filter-no-zero-value: sans valeur nulle
+bridge transaction: Transaction de bridge
+swap transaction: Transaction de swap
+swap transactions: Transactions de swap
+Bridge transactions: Transactions de bridge
+hint-minimum-input: Veuillez saisir au moins {0} caractères
+no-results-found: Aucun résultat trouvé.
+show transaction hash: Afficher le hash de transaction
+hint-multiple-search-terms: Plusieurs termes de recherche détectés ({0}).
+  Appuyez sur Entrée pour les ajouter.
+transactions-from-to: Transactions de {0} à {1} ({2})
+watch tutorials: voir les tutoriels
+supported tokens: tokens pris en charge
+statusbar-loading-token-currencies: chargement des tokens pris en charge pour {0}
+back: retour
+mode: mode
+all our services: tous nos services
+logout: se déconnecter
+with zone code: afficher le décalage horaire
+in UTC: fuseau horaire UTC
+e.g.: p. ex. {0}
+actor label: libellé de l'acteur
+date-time-format: dd MMMM yyyy HH:mm
+time-format: HH:mm
+date-format: dd/MM/yy
+open in new tab: ouvrir dans un nouvel onglet
+or: ou
+align horizontally: Aligner horizontalement
+check download folder: Veuillez vérifier votre dossier de téléchargement
+show both on tx: Afficher fiat et crypto
+time: heure
+assets: actifs
+graph_transactions: Transactions du graphe
+address not found: adresse introuvable
+addresses not found: adresses introuvables
+transaction not found: transaction introuvable
+transactions not found: transactions introuvables
+session expired: session expirée
+popup-session-expired-info: Votre session a expiré. Veuillez enregistrer votre
+  travail et actualiser la page.
+export-dialog-area-visible: zone visible
+export-dialog-area-selected: nœuds sélectionnés
+export-dialog-area-whole: graphe entier
+export-dialog-area-title: zone à exporter
+export-dialog-display-keephighlight: conserver la mise en évidence de la sélection
+export-dialog-display-title: options d'affichage
+export-dialog-format-title: format
+export-dialog-filename-help: saisissez un nom pour le fichier exporté
+export-dialog-filename-label: nom de fichier
+export-dialog-filename-placeholder: saisir le nom de fichier ici
+export-dialog-button-loading: exportation...
+export-dialog-button: exporter
+export-dialog-title: exporter
+export-dialog-description: exporter le graphe actuel dans différents formats
+export-dialog-transparent-background: arrière-plan transparent
+unsupported-swap-notice: "Remarque : transaction de swap non prise en charge détectée, cible {0} ({1})"
+unsupported-bridge-notice: "Remarque : transaction de bridge non prise en charge
+  détectée, cible {0} ({1})"
+unsupported-protocol-bridge-notice: "Remarque : transaction de bridge {2} non
+  prise en charge détectée, cible {0} ({1})"
+unsupported-bridge-from-notice: "Remarque : transaction de bridge non prise en
+  charge détectée, source {2}, cible {0} ({1})"
+unsupported-protocol-bridge-from-notice: "Remarque : transaction de bridge {2}
+  non prise en charge détectée, source {3}, cible {0} ({1})"
+focus-time-order-hint: "Respecter l'ordre chronologique : un transfert ne compte
+  que s'il n'a pas eu lieu avant que les premiers fonds ciblés aient pu
+  atteindre son émetteur (pour les sources : pas après le moment où ils
+  pouvaient encore quitter son destinataire). Cela montre si l'argent a pu
+  circuler ainsi dans cet ordre, et non s'il l'a fait : les montants ne sont pas
+  comparés."
+unsupported-bridge-token-hint: "Un token non pris en charge ne figure pas dans
+  le registre des tokens : aucun montant ni aucune valeur ne sont affichés, et
+  son identité n'est pas vérifiée."
+cluster tags: Étiquettes issues du cluster
+cluster tags disclaimer: Ces étiquettes ne sont pas directement attribuées à
+  cette adresse, mais déduites du cluster auquel elle appartient. Le clustering
+  peut contenir des erreurs ; ces étiquettes sont donc à utiliser avec prudence.
+datefilter-starting: à partir du
+datefilter-until: jusqu'au
+datefilter-starting-tx: postérieures à
+datefilter-until-tx: antérieures à
+filter-quick-filter: filtre rapide par transaction
+filter-none-selected: aucune sélection
+filter-utxo-only: UTXO uniquement
+tx-filter-utxo-only-tooltip: N'afficher que les transactions qui référencent la
+  transaction sélectionnée au niveau UTXO
+tx-filter-quickfilter-tooltip: Filtrer automatiquement selon les transactions présentes sur le graphe
+retrying {0}/{1}: nouvelle tentative {0}/{1}
+transaction-table-trace-further-button: Poursuivre la recherche
+transaction-table-trace-further-title: Aucune transaction trouvée pour l'instant
+transaction-table-trace-further: Aucune transaction liée par UTXO ayant d'autres
+  entrées que l'adresse sélectionnée n'a été trouvée en {0} sauts. Voulez-vous
+  chercher plus loin ?
+transaction-tracing-not-possible: Traçage de la transaction impossible
+no-adjacent-tx-between-addresses: Aucune transaction adjacente appropriée n'a
+  été trouvée entre les adresses {0} et {1}.
+could-not-link-neighbor-address: Impossible de relier l'adresse voisine
+max-change-hops-reached: Aucune transaction adjacente autre que de la monnaie
+  rendue n'a été trouvée pour l'adresse {0} en {1} sauts. Réessayez pour
+  chercher plus loin.
+transaction-tracing-across-change: Traçage des transactions à travers la monnaie rendue
+hint-auto-trace-title: Tracer les fonds automatiquement
+hint-auto-trace-description: Suivez l'argent en trouvant automatiquement la
+  transaction suivante (au niveau UTXO si le registre le permet)
+tooltip-opens-pubkey-related-addresses-table: Adresses d'autres cryptomonnaies
+  liées par la même clé publique. Cliquez pour ouvrir le tableau correspondant
+  ci-dessous.
+csv-export-capped-title: Export CSV limité
+csv-export-capped-message: "{0} transaction(s) volumineuse(s) ont été réduites
+  dans l'export CSV pour limiter la taille du fichier ; seuls les flux ayant une
+  adresse sur le graphe y figurent."
+multi-add-skipped-title: Certains éléments collés ont été ignorés
+multi-add-skipped-message: "{0} des {1} éléments collés n'ont pas pu être ajoutés au graphe."
+multi-add-skipped-not-found: "Aucune correspondance : {2}."
+multi-add-skipped-failed: "Échec de la requête : {3}."
+multi-add-skipped-too-short: "Trop court pour être une adresse ou un hash de transaction : {4}."
+no-results-found-on-networks: Introuvable sur {0}.
+popup-not-found-unsupported-network: "elle se trouve sur un réseau que cette
+  instance ne prend pas en charge (pris en charge : {0})"
+identifier-not-found: "{0} est introuvable. Cet identifiant n'est peut-être pas
+  encore dans la base de données ou contient une faute de frappe."
+identifier-not-found-on-networks: "{0} est introuvable sur {1}. Cet identifiant
+  se trouve peut-être sur un réseau que cette instance ne prend pas en charge,
+  n'est pas encore dans la base de données ou contient une faute de frappe."
+identifier-mixed-case: "{0} mélange majuscules et minuscules. Une adresse bech32
+  s'écrit entièrement en minuscules ou entièrement en majuscules."
+export-dialog-only-visible-inoutputs: n'exporter que les entrées/sorties visibles
+export-dialog-only-visible-inoutputs-help: Si cette option est activée, le CSV
+  ne contient que les flux entre les entrées et sorties visibles sur le graphe.
+  Désactivez-la pour exporter la matrice complète des entrées/sorties ; pour les
+  transactions comportant de nombreuses entrées et sorties, le fichier peut
+  devenir très volumineux.
+csv-note-capped: "Transaction trop volumineuse : seuls les flux touchant une
+  adresse visible ont été exportés, tronqués à la taille limite d'export."
+csv-note-visible-only: Seuls les flux touchant une adresse visible ont été exportés.
+unknown url: "URL inconnue : {0}"
+network-not-available: "{0} n'est pas disponible pour votre compte."
+network-not-available-lite-off: "{0} n'est pas disponible tant que les réseaux
+  Lite sont désactivés dans les paramètres."
+not supported on lite networks: non pris en charge sur les réseaux Lite
+Relationship mode not supported on lite networks: Le mode relation n'est pas pris en charge sur les réseaux Lite
+Network switched off in the settings (lite networks): Réseau désactivé dans les paramètres (réseaux Lite)
+Keyboard shortcuts: Raccourcis clavier
+Add address or tx: Ajouter une adresse ou une transaction
+Select all: Tout sélectionner
+Click for multi-select: Cliquer pour une sélection multiple
+Delete selection: Supprimer la sélection
+Move the selection along the graph: Déplacer la sélection le long du graphe
+Close search or dialog: Fermer la recherche ou la boîte de dialogue
+Find on graph: Rechercher sur le graphe
+Duplicate graph in new tab: Dupliquer le graphe dans un nouvel onglet
+lite networks: Réseaux Lite
+lite-badge-tooltip: Les fonctionnalités du réseau {0} sont limitées.
+lite-unavailable-title: Réseaux Lite indisponibles
+lite-unavailable-message: BNB Smart Chain, Arbitrum et les autres réseaux Lite
+  ne peuvent pas être chargés pour le moment. Bitcoin, Ethereum et les autres
+  réseaux principaux fonctionnent normalement. Réessayez dans quelques minutes.
+search-lite-unavailable: "Réseaux Lite indisponibles : seuls les résultats des
+  réseaux principaux sont affichés."
+gs-file-networks-title: Certains nœuds n'ont pas été chargés
+gs-file-networks-lite-off: Ce graphe contient des nœuds sur {0} qui n'ont pas
+  été chargés, car les réseaux Lite sont désactivés. Activez-les dans les
+  paramètres et rouvrez le fichier.
+gs-file-networks-not-on-account: Ce graphe contient des nœuds sur {0}, qui ne
+  sont pas disponibles pour votre compte. Ils n'ont pas été chargés, mais sont
+  conservés lors de l'enregistrement du graphe.
+gs-file-txs-not-loaded: "Transactions qui n'ont pas pu être chargées : {0}. Elles ne sont pas affichées, mais sont conservées lors de l'enregistrement du graphe."
+Not available on your account: Non disponible pour votre compte
+on: Activé
+off: Désactivé
+source address: adresse source
+destination address: adresse de destination
+weeks: semaines
+Only the first {0} tags are shown.: Seules les {0} premières étiquettes sont affichées.
+protocol: protocole
+bridge explorer: explorateur de bridge
+unsupported token: token non pris en charge
+unsupported tokens: tokens non pris en charge
+input token: token d'entrée
+output token: token de sortie
+source tx: tx source
+destination tx: tx de destination
+system: système
+light: clair
+dark: sombre
+Close: Fermer
+Dust and gas top-ups, under {0}: Transferts infimes et recharges de gas, moins de {0}
+Filters: Filtres
+Hide tiny transfers: Masquer les petits transferts
+Hide transfers under: Masquer les transferts inférieurs à
+No transfers on the graph yet: Aucun transfert sur le graphe pour l'instant
+Only {0} on the graph: Uniquement {0} sur le graphe
+none: aucun
+Remove this filter: Supprimer ce filtre
+Grey out instead of hiding: Griser au lieu de masquer
+tiny transfers (< {0}): petits transferts (< {0})
+"{0} transfers under {1} hidden": "{0} transferts inférieurs à {1} masqués"
+A swap stays on the graph as long as one of its two assets is shown.: Un swap reste sur le graphe tant que l'un de ses deux actifs est affiché.
+At least one asset stays shown: Au moins un actif reste affiché
+No transfers: Aucun transfert
+1 transfer: 1 transfert
+"{0} transfers": "{0} transferts"
+Change limit: Modifier la limite
+Clear all: Tout effacer
+Hiding: Masqué
+Filters on · {0} edges hidden: Filtres actifs · {0} liens masqués
+Filters on · {0} edges greyed out: Filtres actifs · {0} liens grisés
+Filters on · 1 edge hidden: Filtres actifs · 1 lien masqué
+Filters on · 1 edge greyed out: Filtres actifs · 1 lien grisé
+click a day: cliquer sur un jour
+drag to pick a period: glisser pour choisir une période
+click to clear: cliquer pour effacer
+The time filter works in the transaction view: Le filtre temporel fonctionne dans la vue par transactions
+Any time: Toute période
+One day: Un jour
+Overview: Vue d'ensemble
+Hide overview: Masquer la vue d'ensemble
+Show overview: Afficher la vue d'ensemble
+1 new transaction is hidden: 1 nouvelle transaction est masquée
+"{0} new transactions are hidden": "{0} nouvelles transactions sont masquées"
+Check the time filter.: Vérifiez le filtre temporel.
+Check the value filter.: Vérifiez le filtre de valeur.
+Check the asset filter.: Vérifiez le filtre d'actifs.
+Check your filters.: Vérifiez vos filtres.
+"{0} selected": "{0} sélectionnés"
+On this graph: Sur ce graphe
+Transactions between the two: Transactions entre les deux
+Clear selection: Effacer la sélection
+"{0} addresses": "{0} adresses"
+"{0} transactions": "{0} transactions"
+Counts only the transfers shown on the graph: Ne compte que les transferts affichés sur le graphe
+after filters: après filtrage
+Into the selection: Vers la sélection
+From addresses that are not selected: Depuis des adresses non sélectionnées
+Out of the selection: Hors de la sélection
+To addresses that are not selected: Vers des adresses non sélectionnées
+Within the selection: Au sein de la sélection
+Between the selected addresses: Entre les adresses sélectionnées
+Every transfer of these addresses, also those not on the graph:
+  Tous les transferts de ces adresses, y compris ceux qui ne sont pas sur le
+  graphe
+Full history: Historique complet
+Received: Reçu
+Sent: Envoyé
+Balance now: Solde actuel
+Selected addresses: Adresses sélectionnées
+Total value: Valeur totale
+When: Quand
+Selected transactions: Transactions sélectionnées
+Tx hash: Hash de tx
+1 address: 1 adresse
+1 transaction: 1 transaction
+1 cluster: 1 cluster
+"{0} clusters": "{0} clusters"
+drag to move this end: glisser pour déplacer cette extrémité
+keep time order: respecter l'ordre chronologique
+focus: focus
+leave focus: quitter le focus
+Focus on address: Focus sur l'adresse
+Focus on transaction: Focus sur la transaction
+Focus on selection: Focus sur la sélection
+1 source: 1 source
+"{0} sources": "{0} sources"
+1 destination: 1 destination
+"{0} destinations": "{0} destinations"
+paths from {0} to {1}: chemins de {0} à {1}
+no flow between {0} and {1}: aucun flux entre {0} et {1}
+clear: effacer
+focus on the selection: focus sur la sélection
+Bridge TX: TX de bridge
+Cluster: Cluster
+Clusters: Clusters
+Delete: Supprimer
+Export-dialog-unknown-filename: fichier-sans-nom
+Input Value: Valeur d'entrée
+Loading references: Chargement des références
+Loading tags: Chargement des étiquettes
+No matches: Aucune correspondance
+Optional: Facultatif
+Output Value: Valeur de sortie
+Please log-in: Veuillez vous connecter
+Please try again with a lower depth/breadth setting.: Veuillez réessayer avec une profondeur/largeur plus faible.
+Search on graph: Rechercher sur le graphe
+Swap: Swap
+Tag is invalid: L'étiquette n'est pas valide
+Url: URL
+Warning: Avertissement
+change: monnaie rendue
+contract creation: création de contrat
+has tags: a des étiquettes
+is an exchange: est une plateforme d'échange
+proprietary tag: étiquette propriétaire
+reset in {0}s: réinitialisation dans {0} s
+Key: Clé
+bad url: URL incorrecte
+timeout: délai dépassé
+Remove from Graph: Retirer du graphe
+Root Address: racine du cluster
+change currency: unité des valeurs
+for entities: pour les clusters
+final balance: Solde
+list sending entities: lister les clusters émetteurs
+list receiving entities: lister les clusters destinataires
+list entity transactions: lister les transactions du cluster
+Value format: Format des valeurs
+Tag Import: Import d'étiquettes
+tag-import-feedback: Seules {0} étiquettes sur {1} ont été importées. {2}
+  étiquettes n'ont pas pu être appliquées, car leurs adresses ne sont pas
+  présentes dans Pathfinder.
+value_raw: Montant (brut)
+value_in_base_currency: Montant
+value_usd: USD
+total_input: Montant total des entrées
+total_output: Montant total des sorties
+entity tags: étiquettes du cluster
+blocks: blocs
+supported currencies: cryptoactifs pris en charge
+transfers: transferts
+withdrawals: retraits
+deposits: dépôts
+neighbors: voisins
+receiving entities: clusters destinataires
+sending entities: clusters émetteurs
+receiving entity: cluster destinataire
+sending entity: cluster émetteur
+receiving addresses: adresses destinataires
+receiving address: adresse destinataire
+sending addresses: adresses émettrices
+sending address: adresse émettrice
+activity period: période d'activité
+total received assets: total des actifs reçus
+final balance assets: solde des actifs
+entity balance: solde du cluster
+address balance: solde de l'adresse
+entity received: reçu par le cluster
+address received: reçu par l'adresse
+all assets: tous les actifs
+abuses: abus
+incoming neighbors: voisins entrants
+outgoing neighbors: voisins sortants
+block hash: hash de bloc
+total input: total des entrées
+total output: total des sorties
+addresses tagged: adresses étiquetées
+outgoing address: adresse sortante
+incoming address: adresse entrante
+outgoing entity: cluster sortant
+incoming entity: cluster entrant
+outgoing addresses: adresses sortantes
+incoming addresses: adresses entrantes
+outgoing entities: clusters sortants
+incoming entities: clusters entrants
+output address: adresse de sortie
+input address: adresse d'entrée
+download table as csv: télécharger le tableau en CSV
+add all to graph: tout ajouter au graphe
+tagpack: tagpack
+download tags as json: télécharger les étiquettes en JSON
+included in block: inclus dans le bloc
+export: exporter
+full data: données complètes
+notes only: notes uniquement
+rest calls: appels REST
+audit log: journal d'audit
+transaction label: libellé de transaction
+german: allemand
+russian: russe
+import: importer
+criterion: critère
+by category: par catégorie
+for contained addresses: pour les adresses contenues
+for final balance: pour le solde
+for total received: pour le total reçu
+breadth: largeur
+start from scratch: recommencer à zéro
+load from file: charger depuis un fichier
+undo last graph change: annuler la dernière modification du graphe
+redo undone graph change: rétablir la modification du graphe
+configuration options: options de configuration
+password: mot de passe
+sign in: se connecter
+signing in: connexion en cours
+annotate entity: annoter le cluster
+remove link: supprimer le lien
+expand: développer
+collapse: réduire
+show address table: afficher le tableau des adresses
+sort addresses by: trier les adresses par
+user-defined labels: libellés définis par l'utilisateur
+hide logs: masquer les journaux
+show logs: afficher les journaux
+add tag: ajouter une étiquette
+search incoming neighbors: rechercher les voisins entrants
+search outgoing neighbors: rechercher les voisins sortants
+nothing to display yet: rien à afficher pour l'instant
+category {0}: catégorie {0}
+searching outgoing: sortants
+searching incoming: entrants
+errors only: erreurs uniquement
+show more: afficher plus
+loading msg outgoing: sortants
+loading msg incoming: entrants
+saving to file: enregistrement dans un fichier
+go to dashboard: aller au tableau de bord
+remove tag: supprimer l'étiquette
+estimated value: valeur estimée
+estimated value {0}: valeur estimée {0}
+estimated total transferred: total transféré estimé
+reorder to prioritize: réordonner pour définir les priorités
+tag coherence: cohérence des étiquettes
+legend empty: légende vide
+pick a color: choisir une couleur
+api request limit: limite de requêtes de l'API
+from address: adresse émettrice
+to address: adresse destinataire
+tagged addresses: adresses étiquetées
+invalid key: clé non valide
+root address: adresse racine
+search neighbors: rechercher les voisins
+unsupported-gs-file-format: Format de fichier non pris en charge. Veuillez
+  importer un fichier GraphSense .gs valide.
+user address tags: étiquettes d'adresse de l'utilisateur
+Display Settings: Paramètres d'affichage
+related addresses: adresses liées
+tagged cluster addresses: adresses du cluster étiquetées
+all cluster addresses: toutes les adresses du cluster
+one-address: "{0} adresse"
+number-of-inputs: nb d'entrées
+number-of-outputs: nb de sorties
+number-of-transactions: nb de transactions
+graphics-svg: graphique (.svg)
+max-addresses: adresses max.
+input-api-key: veuillez fournir une clé API
+start-from-scratch: Voulez-vous recommencer à zéro ?
+statusbar-loading-entities: "{1} : chargement de {0} clusters"
+address-statistics-not-computed: statistiques de l'adresse pas encore calculées
+incoming-neighbors-of-address: voisins entrants de l'adresse {0} ({1})
+outgoing-neighbors-of-address: voisins sortants de l'adresse {0} ({1})
+incoming-neighbors-of-entity: voisins entrants du cluster {0} ({1})
+outgoing-neighbors-of-entity: voisins sortants du cluster {0} ({1})
+addresses-of-entity: adresses du cluster {0} ({1})
+total-received-assets-of-address: total des actifs reçus par l'adresse {0} ({1})
+final-balance-assets-of-address: solde des actifs de l'adresse {0} ({1})
+transactions-of-block: transactions du bloc {0} ({1})
+transactions-between-entities: transactions entre les clusters {0} et {1} ({2})
+incoming-values-of-transaction: Valeurs entrantes de la transaction {0} ({1})
+outgoing-values-of-transaction: Valeurs sortantes de la transaction {0} ({1})
+token-transactions-of: transactions de tokens de {0} ({1})
+other Links: Autres liens
+social: Réseaux sociaux
+any category: Toutes les catégories
+highlight-pick-color-hint: choisir une couleur pour mettre des éléments en évidence
+more-hint: plus...
+show-more-hint: afficher plus...
+show-less-hint: afficher moins...
+less-hint: moins...
+request limit: Limite de requêtes
+please-choose-ledger: Veuillez choisir un registre crypto
+screenshot: Capture d'écran
+asset flows: Flux d'actifs
+agg-edge-filter-all: Tous
+agg-edge-filter-connected: Connectés
+agg-edge-filter-new: Nouveaux
+agg-edge-filter-tooltip: Filtrer les liens agrégés affichés sur le graphe
+deprecation notice: Avis de fin de prise en charge
+align vertically: Aligner verticalement
+export pdf: Exporter en PDF
+generating pdf: Génération du PDF du graphe...
+generating png: Génération de l'image du graphe...
+generating pdf success: PDF généré avec succès.
+generating png success: Image générée avec succès.
+export all graph transactions as csv: Exporter toutes les transactions du graphe en CSV
+cluster tags list: Liste des étiquettes issues du cluster
+filter-custom-filter: filtre personnalisé
+filter-follow-utxo: suivre l'UTXO
+about to retry: nouvelle tentative imminente
+iknaio Analytics Platform: Plateforme d'analyse Iknaio

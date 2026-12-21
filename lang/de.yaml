@@ -456,7 +456,7 @@ you are here: Sie sind hier
 no known identity: Keine Identität bekannt.
 unlabeled address: Unbeschriftete Adresse
 unlabeled transaction: Unbeschriftete Transaktion
-hint-direct-transfer-of-asset: Direkter Transfer eines Assets von einer Wallet zu
+hint-direct-transfer-of-asset: Direkter Transfer eines Assets von einer Adresse zu
   einer anderen.
 hint-simplified-address: Ein vereinfachter Pfad, der alle zugrunde liegenden Transfers
   eines Swaps kombiniert.
@@ -647,12 +647,13 @@ Find on graph: "Im Graphen suchen"
 Duplicate graph in new tab: "Graph in neuem Tab duplizieren"
 lite networks: "Lite-Netzwerke"
 lite-badge-tooltip: "Das {0}-Netzwerk unterstützt nur eingeschränkte Funktionen."
-lite-unavailable-title: "Lite-Blockchains nicht verfügbar"
-lite-unavailable-message: "BNB Smart Chain, Arbitrum und die weiteren Lite-Blockchains können gerade nicht geladen werden. Bitcoin, Ethereum und die weiteren Kern-Blockchains funktionieren wie gewohnt. Versuche es in ein paar Minuten erneut."
-search-lite-unavailable: "Lite-Blockchains nicht verfügbar: Ergebnisse nur aus den Kern-Blockchains."
+lite-unavailable-title: "Lite-Netzwerke nicht verfügbar"
+lite-unavailable-message: "BNB Smart Chain, Arbitrum und die weiteren Lite-Netzwerke können gerade nicht geladen werden. Bitcoin, Ethereum und die weiteren Kern-Netzwerke funktionieren wie gewohnt. Versuche es in ein paar Minuten erneut."
+search-lite-unavailable: "Lite-Netzwerke nicht verfügbar: Ergebnisse nur aus den Kern-Netzwerken."
 gs-file-networks-title: "Einige Knoten wurden nicht geladen"
 gs-file-networks-lite-off: "Dieser Graph enthält Knoten auf {0}, die nicht geladen wurden, weil Lite-Netzwerke ausgeschaltet sind. Schalte sie in den Einstellungen ein und öffne die Datei erneut."
 gs-file-networks-not-on-account: "Dieser Graph enthält Knoten auf {0}, die für dein Konto nicht verfügbar sind. Sie wurden nicht geladen, bleiben beim Speichern aber erhalten."
+gs-file-txs-not-loaded: "Transaktionen, die nicht geladen werden konnten: {0}. Sie werden nicht angezeigt, bleiben beim Speichern aber erhalten."
 Not available on your account: "Für dein Konto nicht verfügbar"
 on: "Ein"
 off: "Aus"
@@ -743,3 +744,5 @@ focus-time-order-hint: "Zeitliche Reihenfolge einhalten: Ein Transfer zählt nur
 "no flow between {0} and {1}": "kein Fluss zwischen {0} und {1}"
 "clear": "Entfernen"
 "focus on the selection": "Fokus auf die Auswahl"
+source address: "Absenderadresse"
+destination address: "Empfängeradresse"

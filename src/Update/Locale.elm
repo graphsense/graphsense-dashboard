@@ -4,6 +4,8 @@ import Api.Data
 import DateFormat
 import Dict
 import Effect.Locale exposing (Effect)
+import Language exposing (Language)
+import Languages.French
 import Languages.German
 import Languages.Italian
 import Languages.Spanish
@@ -89,6 +91,9 @@ switch locale model =
                 "de" ->
                     Numeral.formatWithLanguage Languages.German.lang
 
+                "fr" ->
+                    Numeral.formatWithLanguage french
+
                 "it" ->
                     Numeral.formatWithLanguage Languages.Italian.lang
 
@@ -102,6 +107,9 @@ switch locale model =
                 "de" ->
                     DateFormat.german
 
+                "fr" ->
+                    DateFormat.french
+
                 "it" ->
                     DateFormat.italian
 
@@ -110,6 +118,22 @@ switch locale model =
 
                 _ ->
                     DateFormat.english
+    }
+
+
+{-| The package's French, with a non-breaking space between thousands, so
+that a number never wraps, and the French abbreviations: a "billion" is a
+milliard (Md), a "trillion" a billion (Bn).
+-}
+french : Language
+french =
+    let
+        lang =
+            Languages.French.lang
+    in
+    { lang
+        | delimiters = { thousands = "\u{00A0}", decimal = "," }
+        , abbreviations = { thousand = "k", million = "M", billion = "Md", trillion = "Bn" }
     }
 
 

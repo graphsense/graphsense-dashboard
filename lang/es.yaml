@@ -463,7 +463,7 @@ you are here: Usted está aquí
 no known identity: Sin identidad conocida.
 unlabeled address: Dirección sin etiquetar
 unlabeled transaction: Transacción sin etiquetar
-hint-direct-transfer-of-asset: Una transferencia directa de un activo de una cartera
+hint-direct-transfer-of-asset: Una transferencia directa de un activo de una dirección
   a otra.
 hint-simplified-address: Una ruta simplificada que combina todas las transferencias
   subyacentes de un intercambio.
@@ -651,12 +651,13 @@ Find on graph: "Buscar en el gráfico"
 Duplicate graph in new tab: "Duplicar el gráfico en una nueva pestaña"
 lite networks: "Redes lite"
 lite-badge-tooltip: "La red {0} tiene un soporte de funciones limitado."
-lite-unavailable-title: "Blockchains lite no disponibles"
-lite-unavailable-message: "BNB Smart Chain, Arbitrum y las demás blockchains lite no se pueden cargar en este momento. Bitcoin, Ethereum y las demás blockchains principales funcionan con normalidad. Inténtalo de nuevo en unos minutos."
-search-lite-unavailable: "Blockchains lite no disponibles: los resultados solo muestran las blockchains principales."
+lite-unavailable-title: "Redes lite no disponibles"
+lite-unavailable-message: "BNB Smart Chain, Arbitrum y las demás redes lite no se pueden cargar en este momento. Bitcoin, Ethereum y las demás redes principales funcionan con normalidad. Inténtalo de nuevo en unos minutos."
+search-lite-unavailable: "Redes lite no disponibles: los resultados solo muestran las redes principales."
 gs-file-networks-title: "Algunos nodos no se cargaron"
 gs-file-networks-lite-off: "Este grafo contiene nodos en {0} que no se cargaron porque las redes lite están desactivadas. Actívalas en Ajustes y vuelve a abrir el archivo."
 gs-file-networks-not-on-account: "Este grafo contiene nodos en {0} que no están disponibles en tu cuenta. No se cargaron, pero se conservan al guardar el grafo."
+gs-file-txs-not-loaded: "Transacciones que no se pudieron cargar: {0}. No se muestran, pero se conservan al guardar el grafo."
 Not available on your account: "No disponible en tu cuenta"
 on: "Activado"
 off: "Desactivado"
@@ -747,3 +748,5 @@ focus-time-order-hint: "Mantener orden temporal: una transferencia solo cuenta s
 "no flow between {0} and {1}": "sin flujo entre {0} y {1}"
 "clear": "Quitar"
 "focus on the selection": "Enfocar la selección"
+source address: "dirección de origen"
+destination address: "dirección de destino"

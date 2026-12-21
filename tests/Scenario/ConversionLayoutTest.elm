@@ -157,12 +157,13 @@ requests with whichever legs it contains.
 open : Legs -> Deserialized -> App
 open legs deserialized =
     let
-        deserializing =
-            { deserialized = deserialized, addresses = [], txs = [] }
-
         bulk ( id, hash, tx ) =
             if List.any (.id >> (==) id) deserialized.txs then
-                Just (BrowserGotBulkTxs deserializing [ ( hash, tx ) ])
+                Just
+                    (BrowserGotBulkTxs
+                        { deserialized = deserialized, network = Tuple.first id, generation = 1 }
+                        [ ( hash, tx ) ]
+                    )
 
             else
                 Nothing

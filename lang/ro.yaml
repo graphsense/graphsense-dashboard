@@ -453,7 +453,7 @@ you are here: Sunteți aici
 no known identity: Nicio identitate cunoscută.
 unlabeled address: Adresă neetichetată
 unlabeled transaction: Tranzacție neetichetată
-hint-direct-transfer-of-asset: Un transfer direct al unui activ de la un portofel la altul.
+hint-direct-transfer-of-asset: Un transfer direct al unui activ de la o adresă la alta.
 hint-simplified-address: Un traseu simplificat care combină toate transferurile subiacente
   ale unui swap.
 hint-swap-bridge: Tranzacție Swap/Bridge
@@ -691,12 +691,13 @@ Find on graph: "Caută în graf"
 Duplicate graph in new tab: "Duplică graful într-o filă nouă"
 lite networks: "Rețele lite"
 lite-badge-tooltip: "Rețeaua {0} are suport limitat pentru funcționalități."
-lite-unavailable-title: "Blockchain-urile lite nu sunt disponibile"
-lite-unavailable-message: "BNB Smart Chain, Arbitrum și celelalte blockchain-uri lite nu pot fi încărcate momentan. Bitcoin, Ethereum și celelalte blockchain-uri principale funcționează normal. Încearcă din nou peste câteva minute."
-search-lite-unavailable: "Blockchain-urile lite nu sunt disponibile: rezultatele arată doar blockchain-urile principale."
+lite-unavailable-title: "Rețelele lite nu sunt disponibile"
+lite-unavailable-message: "BNB Smart Chain, Arbitrum și celelalte rețele lite nu pot fi încărcate momentan. Bitcoin, Ethereum și celelalte rețele principale funcționează normal. Încearcă din nou peste câteva minute."
+search-lite-unavailable: "Rețelele lite nu sunt disponibile: rezultatele arată doar rețelele principale."
 gs-file-networks-title: "Unele noduri nu au fost încărcate"
 gs-file-networks-lite-off: "Acest graf conține noduri pe {0}, care nu au fost încărcate deoarece rețelele lite sunt dezactivate. Activează-le în Setări și deschide din nou fișierul."
 gs-file-networks-not-on-account: "Acest graf conține noduri pe {0}, care nu sunt disponibile pentru contul tău. Nu au fost încărcate, dar se păstrează la salvarea grafului."
+gs-file-txs-not-loaded: "Tranzacții care nu au putut fi încărcate: {0}. Nu sunt afișate, dar se păstrează la salvarea grafului."
 Not available on your account: "Indisponibil pentru contul tău"
 on: "Pornit"
 off: "Oprit"
@@ -786,3 +787,5 @@ focus-time-order-hint: "Păstrează ordinea cronologică: un transfer contează 
 "no flow between {0} and {1}": "niciun flux între {0} și {1}"
 "clear": "Elimină"
 "focus on the selection": "Focalizare pe selecție"
+source address: "adresă sursă"
+destination address: "adresă de destinație"

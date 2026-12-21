@@ -443,7 +443,7 @@ you are here: You Are Here
 no known identity: No known identity.
 unlabeled address: Unlabeled Address
 unlabeled transaction: Unlabeled Transaction
-hint-direct-transfer-of-asset: A direct transfer of an asset from one wallet to another.
+hint-direct-transfer-of-asset: A direct transfer of an asset from one address to another.
 hint-simplified-address: A simplified path that combines all of a swaps's underlying
   transfers.
 hint-swap-bridge: Swap/Bridge Transaction
@@ -623,12 +623,15 @@ Find on graph: "Find on graph"
 Duplicate graph in new tab: "Duplicate graph in new tab"
 lite networks: "Lite networks"
 lite-badge-tooltip: "The {0} network has restricted feature support."
-lite-unavailable-title: "Lite blockchains unavailable"
-lite-unavailable-message: "BNB Smart Chain, Arbitrum and the other lite blockchains cannot be loaded right now. Bitcoin, Ethereum and the other core blockchains work as usual. Try again in a few minutes."
-search-lite-unavailable: "Lite blockchains unavailable: results show core blockchains only."
+lite-unavailable-title: "Lite networks unavailable"
+lite-unavailable-message: "BNB Smart Chain, Arbitrum and the other lite networks cannot be loaded right now. Bitcoin, Ethereum and the other core networks work as usual. Try again in a few minutes."
+search-lite-unavailable: "Lite networks unavailable: results show core networks only."
 gs-file-networks-title: "Some nodes were not loaded"
 gs-file-networks-lite-off: "This graph contains nodes on {0}, which were not loaded because lite networks are switched off. Turn them on in Settings and open the file again."
 gs-file-networks-not-on-account: "This graph contains nodes on {0}, which are not available on your account. They were not loaded, but saving the graph keeps them."
+gs-file-txs-not-loaded: "Transactions that could not be loaded: {0}. They are not shown, but saving the graph keeps them."
 Not available on your account: "Not available on your account"
 on: "On"
 off: "Off"
+source address: "source address"
+destination address: "destination address"
